@@ -63,26 +63,43 @@ all('.slider button').forEach((button, index) => {
   });
 });
 
-// Подписи в порядке фотографий. См. images/README.txt.
+// Перечисляем только опубликованные снимки, чтобы не запрашивать отсутствующие файлы.
 const projectStages = {
-  garden: ['Подготовка участка', 'Планировка территории', 'Устройство покрытий', 'Готовая площадка'],
-  lyceum: ['Крыльцо до ремонта', 'Демонтаж', 'Бетонные работы', 'Облицовка крыльца'],
-  school: ['До капитального ремонта', 'Подготовка помещений', 'Выполнение работ', 'Завершение работ по субподряду']
+  garden: [],
+  lyceum: [['lyceum.jpg', 'Ремонт входной группы']],
+  school: []
 };
 const viewer = one('#photo-viewer');
 let activePhotos = [];
 let photoIndex = 0;
+
 function showPhoto(index) {
+  if (!activePhotos.length) return;
   photoIndex = (index + activePhotos.length) % activePhotos.length;
   const photo = activePhotos[photoIndex];
   const large = one('img', viewer);
-  large.src = photo.src;
+  large.hidden = true;
+  if (!photo.getAttribute('src')?.trim()) return;
   large.alt = photo.alt;
+  large.src = photo.src;
+  large.hidden = !large.complete || !large.naturalWidth;
   one('figcaption', viewer).textContent = photo.alt;
   one('.row span', viewer).textContent = (photoIndex + 1) + ' из ' + activePhotos.length;
   one('.row', viewer).hidden = activePhotos.length === 1;
 }
+
 if (viewer) {
+  const large = one('img', viewer);
+  large.onload = () => { large.hidden = !large.naturalWidth; };
+  large.onerror = () => {
+    large.hidden = true;
+    one('figcaption', viewer).textContent = 'Фотография временно недоступна.';
+  };
+  viewer.addEventListener('close', () => {
+    large.hidden = true;
+    large.removeAttribute('src');
+    activePhotos = [];
+  });
   const [previous, next] = all('.row button', viewer);
   previous.onclick = () => showPhoto(photoIndex - 1);
   next.onclick = () => showPhoto(photoIndex + 1);
@@ -93,11 +110,14 @@ if (viewer) {
 }
 
 async function loadGallery(gallery) {
-  const id = gallery.dataset.gallery;
-  const title = one('img', gallery).alt;
-  const photos = await Promise.all(projectStages[id].map(async (caption, index) => {
+  const stages = projectStages[gallery.dataset.gallery];
+  if (!stages?.length || !viewer) return;
+  const cover = one('img', gallery);
+  const title = gallery.dataset.title || cover.alt;
+  const photos = await Promise.all(stages.map(async ([file, caption]) => {
+    if (!file?.trim()) return null;
     const image = new Image();
-    image.src = 'images/' + id + (index ? '-' + (index + 1) : '') + '.jpg';
+    image.src = 'images/' + file;
     image.alt = caption;
     try {
       await image.decode();
@@ -107,7 +127,11 @@ async function loadGallery(gallery) {
     }
   }));
   const available = photos.filter(Boolean);
-  if (!available.length) return;
+  if (!available.length) {
+    cover.onerror = () => { cover.hidden = true; };
+    if (cover.complete && !cover.naturalWidth) cover.hidden = true;
+    return;
+  }
   gallery.dataset.count = available.length;
   gallery.replaceChildren(...available.map((image, index) => {
     const button = document.createElement('button');
@@ -316,50 +340,148 @@ function syncSubmit(form) {
   one('[type=submit]', form).disabled = sending || !consent.checked;
 }
 
+// Для GitHub Pages не отправляем данные на отсутствующий API в корне домена.
+const staticHosting = !API_ENDPOINT || location.protocol === 'file:' ||
+  location.hostname.endsWith('.github.io');
+const DRAFT_KEY = 'lavr.lead.draft';
+const DRAFT_TTL = 24 * 60 * 60 * 1000;
+const draftButton = one('.open-draft');
+const delivery = one('.delivery', success);
+const info = one('#success-info');
+const labels = {
+  topic:'Заявка', phone:'Телефон', method:'Как связаться', object:'Объект',
+  plan:'Документация', size:'Объём работ', address:'Адрес объекта',
+  visitDate:'Дата выезда', visitTime:'Время по Калининграду'
+};
+
+let expiryTimer;
+function refreshDraft() {
+  clearTimeout(expiryTimer);
+  draftButton.hidden = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if (!saved) return;
+    const left = saved.expiresAt - Date.now();
+    if (!(left > 0 && left <= DRAFT_TTL) || typeof saved.text !== 'string') {
+      localStorage.removeItem(DRAFT_KEY);
+      return;
+    }
+    expiryTimer = setTimeout(refreshDraft, left + 1);
+    draftButton.hidden = false;
+    return saved;
+  } catch { /* Хранилище может быть заблокировано. */ }
+}
+function saveDraft(data) {
+  const text = Object.entries(labels).filter(([key]) => data.has(key))
+    .map(([key, label]) => label + ': ' + data.get(key)).join('\n');
+  const draft = { text, hasAttachment:data.has('document'), consentVersion:data.get('consent_version'),
+    consent:true, createdAt:Date.now(), expiresAt:Date.now() + DRAFT_TTL };
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    refreshDraft();
+    return draft;
+  } catch {
+    return { ...draft, temporary:true };
+  }
+}
+function showReceipt(draft, visit = false) {
+  delivery.hidden = !draft;
+  one('#success-title').textContent = 'Заявка принята!';
+  if (draft) {
+    info.textContent = draft.temporary
+      ? 'Текст доступен только в этом окне. Чтобы мы получили заявку, отправьте её по почте или в чате.'
+      : 'Заявка сохранена на устройстве. Чтобы мы её получили, отправьте подготовленное сообщение. После отправки мы свяжемся с вами в ближайшее время.';
+    one('.attachment-note', delivery).hidden = !draft.hasAttachment;
+    one('pre', delivery).textContent = draft.text;
+    one('details', delivery).open = false;
+    one('.delete-draft', delivery).hidden = !!draft.temporary;
+  } else {
+    info.textContent = visit ? 'Мы свяжемся с вами в ближайшее время и подтвердим время выезда инженера.'
+      : 'Мы свяжемся с вами в ближайшее время.';
+  }
+  success.showModal();
+  success.scrollTop = 0;
+}
+
+draftButton.addEventListener('click', () => {
+  const draft = refreshDraft();
+  if (draft) showReceipt(draft);
+});
+one('.delete-draft', delivery).addEventListener('click', () => {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+    refreshDraft();
+    success.close();
+  } catch {
+    info.textContent = 'Очистите данные сайта в настройках браузера, чтобы удалить заявку.';
+  }
+});
+window.addEventListener('pageshow', refreshDraft);
+window.addEventListener('storage', event => {
+  if (event.key === DRAFT_KEY || !event.key) refreshDraft();
+});
+
+// Подставляем данные только после выбора канала. Отправку подтверждает сам посетитель.
+for (const link of all('[data-send]', delivery)) {
+  const base = link.href;
+  link.addEventListener('click', () => {
+    const text = encodeURIComponent(one('pre', delivery).textContent);
+    const prefix = link.dataset.send === 'email'
+      ? '?subject=' + encodeURIComponent('Заявка с сайта СК Лавр') + '&body=' : '?text=';
+    link.href = base + prefix + text;
+    setTimeout(() => { link.href = base; }, 0);
+  });
+}
+success.addEventListener('close', () => { one('pre', delivery).textContent = ''; });
+
+async function submitToServer(data) {
+  if (staticHosting) return null;
+  try {
+    const response = await fetch(API_ENDPOINT, {
+      method:'POST', body:data, mode:'same-origin', redirect:'error', cache:'no-store',
+      signal:AbortSignal.timeout(data.has('document') ? 60000 : 12000)
+    });
+    if (response.status >= 500 || [404,405,408,410].includes(response.status)) return null;
+    if (response.ok && (await response.json()).ok !== true) return null;
+    return response;
+  } catch {
+    return null;
+  }
+}
+
 async function sendLead(form, data) {
   const error = one('.error', form);
   const wait = waitSeconds();
   if (wait > 0) {
-    error.textContent = 'Заявка уже отправлена. Следующую можно отправить через ' + wait + ' сек.';
+    error.textContent = 'Следующую заявку можно оформить через ' + wait + ' сек.';
     return;
   }
-  if (location.protocol === 'file:') {
-    error.textContent = 'Для отправки откройте сайт через сервер или позвоните нам.';
+  const response = await submitToServer(data);
+  if (response && !response.ok) {
+    if (response.status === 429) {
+      const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 30);
+      rememberLimit(Date.now() + seconds * 1000);
+      error.textContent = 'Слишком частые заявки. Повторите через ' + seconds + ' сек.';
+    } else if (response.status === 413 || response.status === 415) {
+      error.textContent = response.status === 413 ? 'Уменьшите размер файла до 15 МБ.'
+        : 'Содержимое файла не соответствует формату. Загрузите исходный документ XLSX, XLS, PDF, DOC или DOCX.';
+    } else {
+      error.textContent = 'Проверьте поля и согласие. Если страница давно открыта, обновите её.';
+    }
     return;
   }
-  const response = await fetch(API_ENDPOINT, {
-    method:'POST', body:data, mode:'same-origin', redirect:'error',
-    cache:'no-store', signal:AbortSignal.timeout(60000)
-  });
-  if (response.status === 429) {
-    const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 30);
-    rememberLimit(Date.now() + seconds * 1000);
-    error.textContent = 'Слишком частые заявки. Повторите через ' + seconds + ' сек.';
-    return;
-  }
-  if (response.status === 413 || response.status === 415) {
-    error.textContent = response.status === 413 ? 'Уменьшите размер файла до 15 МБ.'
-      : 'Содержимое файла не соответствует формату. Загрузите исходный документ XLSX, XLS, PDF, DOC или DOCX.';
-    return;
-  }
-  if (response.status === 400) {
-    error.textContent = 'Проверьте поля и согласие. Если страница давно открыта, обновите её.';
-    return;
-  }
-  if (!response.ok || (await response.json()).ok !== true) throw new Error('Delivery failed');
-
+  const draft = response ? null : saveDraft(data);
   rememberLimit(Date.now() + INTERVAL_MS);
-  const visit = form.dataset.topic === 'Вызов инженера';
   form.reset();
   if (form === quiz) showStep(0);
   else request.close();
-  one('p', success).textContent = visit
-    ? 'Мы свяжемся с вами и подтвердим время выезда инженера.'
-    : 'Спасибо! Мы свяжемся с вами, чтобы обсудить детали.';
-  success.showModal();
+  showReceipt(draft, data.get('topic') === 'Вызов инженера');
 }
 
 for (const form of all('form')) {
+  if (staticHosting) {
+    one('.draft-note', form).textContent = 'Заявка сохранится в браузере на 24 часа. Затем отправьте её по почте или в мессенджере.';
+  }
   const submit = one('[type=submit]', form);
   const back = one('.back', form);
   const file = form.elements.estimate;
@@ -383,6 +505,7 @@ for (const form of all('form')) {
     if (!form.elements.consent.checked || !validate(form)) return;
     const data = new FormData(form);
     data.set('topic', form.dataset.topic);
+    data.set('consent', '1');
     data.set('phone', normalizePhone(form.elements.phone.value));
     if (file && !file.disabled) data.set('document', file.files[0]);
     data.delete('estimate');
@@ -394,7 +517,7 @@ for (const form of all('form')) {
     if (back) back.disabled = true;
     try {
       // Одна активная отправка на все вкладки сайта, включая момент ожидания ответа.
-      if (navigator.locks) {
+      if (navigator.locks && location.protocol !== 'file:') {
         await navigator.locks.request(RATE_KEY, () => sendLead(form, data));
       } else {
         await sendLead(form, data);

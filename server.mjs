@@ -9,7 +9,7 @@ const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
   '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2'
 };
-const consentVersion = '2026-12-16';
+const consentVersion = '2026-12-16-2';
 const maxFile = 15 * 1024 * 1024;
 const maxBody = maxFile + 32768;
 const cooldown = new Map();

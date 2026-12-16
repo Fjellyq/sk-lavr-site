@@ -25,7 +25,7 @@ test('Приём заявок', async t => {
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
   const basic = { topic:'Обратный звонок', phone:'+79000000000', method:'Звонок',
-    consent:'1', consent_version:'2026-12-16', website_url:'' };
+    consent:'1', consent_version:'2026-12-16-2', website_url:'' };
   function send(extra = {}, headers = {}) {
     const body = new FormData();
     for (const [key,value] of Object.entries({...basic,...extra})) {
@@ -39,12 +39,20 @@ test('Приём заявок', async t => {
     assert.equal(page.status,200);
     const html = await page.text();
     assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
+    assert.match(html,/<footer[\s\S]*?href="mailto:fadeev\.rr@gmail\.com"[\s\S]*?<\/footer>/);
+    if (['projects','index'].includes(file)) {
+      assert.match(html,/src="images\/lyceum.jpg"/);
+      assert.match(html,/<figure><img alt="" hidden>/);
+    }
     for (const [form] of html.matchAll(/<form\b[\s\S]*?<\/form>/g)) {
-      assert.match(form,/name="consent" value="1" required/);
+      assert.match(form,/name="consent" required/);
+      const methods = [...form.matchAll(/name="method" value="([^"]+)"/g)];
+      assert.deepEqual(methods.map(match=>match[1]),['Звонок','Telegram','WhatsApp']);
       assert.match(form,/name="website_url"[^>]*hidden/);
       assert.ok(form.includes('name="consent_version" value="'+basic.consent_version+'"'));
     }
   }
+  assert.equal((await request(base+'/images/lyceum.jpg')).status,200);
   assert.equal((await request(base+'/server.mjs')).status,404);
   assert.equal((await send({}, {'sec-fetch-site':'cross-site'})).status,403);
   for (const extra of [{consent:undefined},{consent:'0'},{consent_version:'old'},{website_url:'bot'},
