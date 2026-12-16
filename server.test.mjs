@@ -1,0 +1,104 @@
+// node --test server.test.mjs — отдельная временная папка, без запросов к Telegram.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { once } from 'node:events';
+
+test('Приём заявок', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'lavr-test-'));
+  t.after(() => rm(dir, { recursive:true, force:true }));
+  process.env.LEADS_DIR = dir;
+  process.env.PORT = '0';
+  process.env.TELEGRAM_BOT_TOKEN = 'test';
+  process.env.TELEGRAM_CHAT_ID = 'test';
+  const request = globalThis.fetch;
+  const notices = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    notices.push({ url, body:Object.fromEntries(options.body) });
+    return Response.json({ok:true});
+  });
+
+  const {default:server} = await import('./server.mjs');
+  if (!server.listening) await once(server, 'listening');
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const basic = { topic:'Обратный звонок', phone:'+79000000000', method:'Звонок',
+    consent:'1', consent_version:'2026-12-16', website_url:'' };
+  function send(extra = {}, headers = {}) {
+    const body = new FormData();
+    for (const [key,value] of Object.entries({...basic,...extra})) {
+      if (value !== undefined) body.set(key,value);
+    }
+    return request(base+'/api/send-lead', { method:'POST', headers, body });
+  }
+
+  for (const file of ['index','projects','services','tenders','privacy','consent']) {
+    const page = await request(base+'/'+file+'.html');
+    assert.equal(page.status,200);
+    const html = await page.text();
+    assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
+    for (const [form] of html.matchAll(/<form\b[\s\S]*?<\/form>/g)) {
+      assert.match(form,/name="consent" value="1" required/);
+      assert.match(form,/name="website_url"[^>]*hidden/);
+      assert.ok(form.includes('name="consent_version" value="'+basic.consent_version+'"'));
+    }
+  }
+  assert.equal((await request(base+'/server.mjs')).status,404);
+  assert.equal((await send({}, {'sec-fetch-site':'cross-site'})).status,403);
+  for (const extra of [{consent:undefined},{consent:'0'},{consent_version:'old'},{website_url:'bot'},
+      {phone:'7'},{topic:'Смета'},{topic:'Расчёт стоимости работ'},{topic:'Вызов инженера'}]) {
+    assert.equal((await send(extra)).status,400);
+  }
+  async function upload(name, bytes, phone=basic.phone) {
+    return send({ topic:'Смета', phone, document:new File([bytes],name) });
+  }
+  const max = 15 * 1024 * 1024;
+  assert.equal((await upload('test.pdf.exe','%PDF-')).status,415);
+  assert.equal((await upload('test.pdf','invalid')).status,415);
+  assert.equal((await upload('test.xls','')).status,400);
+  assert.equal((await upload('test.pdf',Buffer.alloc(max+1))).status,413);
+  assert.deepEqual(await readdir(dir),[]);
+  assert.equal(notices.length,0);
+  const results = await Promise.all([send(),send()]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,429]);
+  assert.ok(Number(results.find(r=>r.status===429).headers.get('retry-after'))>0);
+  const [id] = await readdir(dir);
+  const lead = JSON.parse(await readFile(join(dir,id,'lead.json'),'utf8'));
+  assert.equal(lead.consent,'1');
+  assert.equal(lead.consent_version,basic.consent_version);
+  assert.ok(Date.parse(lead.received_at));
+  assert.equal((await request(base+'/'+id+'/lead.json')).status,404);
+
+  const pdf = Buffer.alloc(max);
+  pdf.write('%PDF-1.4');
+  const ole = Buffer.from('d0cf11e0a1b11ae1','hex');
+  const zip = 'PK\x03\x04[Content_Types].xml';
+  const fixtures = [ ['PDF',pdf], ['doc',ole], ['xls',ole],
+    ['xlsx',zip+'xl/workbook.xml'], ['docx',zip+'word/document.xml'] ];
+  for (const [i,[ext,bytes]] of fixtures.entries()) {
+    const result = await upload('secret.'+ext,bytes,'+7900000000'+(i+1));
+    assert.equal(result.status,200,ext);
+    assert.deepEqual(await result.json(),{ok:true});
+  }
+  assert.equal((await send({topic:'Вызов инженера', phone:'+79000000006', address:'Тестовая, 1',
+    visitDate:'2099-01-01',visitTime:'12:10'})).status,200);
+  assert.equal((await send({topic:'Расчёт стоимости работ',phone:'+79000000007',
+    object:'Дом',plan:'Пока нет',size:'120 м²'})).status,200);
+  const ids = await readdir(dir);
+  assert.equal(ids.length,8);
+  assert.equal(notices.length,ids.length);
+  for (const entry of notices) {
+    assert.match(entry.url,/\/sendMessage$/);
+    assert.deepEqual(entry.body,{chat_id:'test',text:'На сайте СК Лавр новая заявка. Проверьте закрытую папку заявок.'});
+  }
+  for (const uuid of ids) {
+    const folder = join(dir,uuid);
+    const item = JSON.parse(await readFile(join(folder,'lead.json'),'utf8'));
+    if (item.document) {
+      assert.match(item.document,/^document\.(pdf|docx?|xlsx?)$/);
+      assert.ok((await readFile(join(folder,item.document))).length);
+    }
+  }
+});

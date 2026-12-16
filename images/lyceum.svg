@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 370">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#cad4dd" stroke-width=".7"/></pattern>
+    <g id="tree" fill="#dae3e9"><path d="M0 0v-35"/><rect x="-16" y="-104" width="32" height="79" rx="16"/><path d="M0-63V-23m-9-25 9 9 8-8"/></g>
+    <g id="window"><path fill="#c6d3dd" d="M0 0h29v32H0z"/><path d="M15 0v32M0 11h29"/></g>
+  </defs>
+  <path fill="#e9eef2" d="M0 0h600v370H0z"/>
+  <path fill="url(#grid)" d="M0 0h600v370H0z"/>
+  <circle fill="#ff8726" cx="205" cy="149" r="46"/>
+  <g stroke="#425568" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path d="M40 272h520M98 282h360m12 0h25M165 292h210"/>
+    <path fill="#f6f9fa" d="M156 272V162h288V272Z"/>
+    <path d="M150 162h300v-7h-300z"/>
+    <use href="#window" x="166" y="173"/>
+    <use href="#window" x="214" y="173"/>
+    <use href="#window" x="262" y="173"/>
+    <use href="#window" x="310" y="173"/>
+    <use href="#window" x="358" y="173"/>
+    <use href="#window" x="406" y="173"/>
+    <use href="#window" x="166" y="228"/>
+    <use href="#window" x="214" y="228"/>
+    <use href="#window" x="262" y="228"/>
+    <use href="#window" x="310" y="228"/>
+    <use href="#window" x="358" y="228"/>
+    <use href="#window" x="406" y="228"/>
+    <path fill="#f6f9fa" d="M220 272V140L300 99l80 41v132Z"/><path d="M230 140h140l-70-33zM232 152h136m-130 0v102h14V152m96 0v102h14V152"/>
+    <path fill="#fc8121" d="M257 207h86v65h-86z"/>
+    <path fill="#fff" d="M276 272v-54h48v54z"/><path d="M300 218v48M246 207h108"/>
+    <path fill="#dce4eb" d="M240 272v-6h10v-6h10v-6h80v6h10v6h10v6zM250 266h100m-90-6h80"/>
+    <use href="#tree" x="142" y="272"/><use href="#tree" x="455" y="272"/>
+    
+  </g>
+</svg>
