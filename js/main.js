@@ -66,7 +66,8 @@ all('.slider button').forEach((button, index) => {
 // Перечисляем только опубликованные снимки, чтобы не запрашивать отсутствующие файлы.
 const projectStages = {
   garden: [],
-  lyceum: [['lyceum.jpg', 'Ремонт входной группы']],
+  lyceum: [],
+  basement: [],
   school: []
 };
 const viewer = one('#photo-viewer');

@@ -41,9 +41,15 @@ test('Приём заявок', async t => {
     assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
     assert.match(html,/<footer[\s\S]*?href="mailto:fadeev\.rr@gmail\.com"[\s\S]*?<\/footer>/);
     if (['projects','index'].includes(file)) {
-      assert.match(html,/src="images\/lyceum.jpg"/);
+      assert.match(html,/src="images\/lyceum\.svg"/);
+      assert.doesNotMatch(html,/lyceum(?:-\d+)?\.jpg/);
       assert.match(html,/<figure><img alt="" hidden>/);
     }
+    if (['index','projects','tenders'].includes(file)) {
+      assert.match(html,/Нам доверяют государственные и муниципальные заказчики/);
+      assert.match(html,/Музей Мирового океана/);
+    }
+    if (file === 'projects') assert.match(html,/Советском проспекте/);
     for (const [form] of html.matchAll(/<form\b[\s\S]*?<\/form>/g)) {
       assert.match(form,/name="consent" required/);
       const methods = [...form.matchAll(/name="method" value="([^"]+)"/g)];
@@ -52,7 +58,11 @@ test('Приём заявок', async t => {
       assert.ok(form.includes('name="consent_version" value="'+basic.consent_version+'"'));
     }
   }
-  assert.equal((await request(base+'/images/lyceum.jpg')).status,200);
+  for (const id of ['garden','lyceum','school','basement']) {
+    const artwork = await request(base+'/images/'+id+'.svg');
+    assert.equal(artwork.status,200);
+    assert.equal(artwork.headers.get('content-type'),'image/svg+xml');
+  }
   assert.equal((await request(base+'/server.mjs')).status,404);
   assert.equal((await send({}, {'sec-fetch-site':'cross-site'})).status,403);
   for (const extra of [{consent:undefined},{consent:'0'},{consent_version:'old'},{website_url:'bot'},

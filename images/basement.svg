@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 370">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#cad4dd" stroke-width=".7"/>
+    </pattern>
+    <pattern id="brick" width="32" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 0H32M0 8H32M8 0V8M24 8V16" fill="none" stroke="#b2c2cf"/>
+    </pattern>
+    <g id="window">
+      <path fill="#c6d3dd" d="M0 0h40v56H0z"/>
+      <path d="M20 0v56M0 18h40M-4 56h48v5H-4z"/>
+    </g>
+    <g id="arch">
+      <path fill="#dae3e9" d="M0 0v-21a32 32 0 0 1 64 0V0Z"/>
+      <path fill="#b7c8d5" d="M7 0v-21a25 25 0 0 1 50 0V0Z"/>
+      <path d="M7-21h50M32-46V0M16-21V0M48-21V0"/>
+    </g>
+  </defs>
+  <path fill="#e9eef2" d="M0 0h600v370H0z"/>
+  <path fill="url(#grid)" d="M0 0h600v370H0z"/>
+  <circle fill="#ff8726" cx="400" cy="105" r="46"/>
+  <g stroke="#425568" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">
+    <path d="M42 200h516M105 272h390M150 282h300m-266 10h210"/>
+    <path fill="#f6f9fa" d="M122 272V105h356v167Z"/>
+    <path fill="url(#brick)" d="M122 201h356v71H122Z"/>
+    <path fill="#dae3e9" d="M115 98h370v8H115Zm3 95h364v8H118Z"/>
+    <path d="M122 114h356M144 201v71m312-71v71"/>
+    <use href="#window" x="149" y="122"/>
+    <use href="#window" x="214" y="122"/>
+    <use href="#window" x="280" y="122"/>
+    <use href="#window" x="346" y="122"/>
+    <use href="#window" x="411" y="122"/>
+    <use href="#arch" x="165" y="272"/>
+    <use href="#arch" x="371" y="272"/>
+    <path fill="#ff8726" d="M258 272v-60h84v60z"/>
+    <path fill="#f6f9fa" d="M270 272v-50h60v50z"/>
+    <path d="M300 222v50m-6-25v7m12-7v7m-56-42h100M70 210h30m399 0h30"/>
+  </g>
+</svg>
