@@ -1,3 +1,4 @@
+import childProcess from 'node:child_process';
 // node --test server.test.mjs — отдельная временная папка, без запросов к Telegram.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,10 +10,17 @@ import { once } from 'node:events';
 test('Приём заявок', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'lavr-test-'));
   t.after(() => rm(dir, { recursive:true, force:true }));
+  const emails = [];
+  process.env.SENDMAIL_PATH = '/mock/sendmail';
+  t.mock.method(childProcess, 'execFile', (path, args) => {
+    assert.equal(path, '/mock/sendmail');
+    assert.deepEqual(args, ['-i', 'ooo.lavr.39@gmail.com']);
+    return { stdin: { on() {}, end(body) { emails.push(body); } } };
+  });
   process.env.LEADS_DIR = dir;
   process.env.PORT = '0';
   process.env.TELEGRAM_BOT_TOKEN = 'test';
-  process.env.TELEGRAM_CHAT_ID = 'test';
+  process.env.TELEGRAM_CHAT_ID = '123456789';
   const request = globalThis.fetch;
   const notices = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -25,7 +33,7 @@ test('Приём заявок', async t => {
   t.after(() => server.close());
   const base = 'http://127.0.0.1:' + server.address().port;
   const basic = { topic:'Обратный звонок', phone:'+79000000000', method:'Звонок',
-    consent:'1', consent_version:'2026-12-16-2', website_url:'' };
+    consent:'1', consent_version:'2026-12-17', website_url:'' };
   function send(extra = {}, headers = {}) {
     const body = new FormData();
     for (const [key,value] of Object.entries({...basic,...extra})) {
@@ -39,7 +47,7 @@ test('Приём заявок', async t => {
     assert.equal(page.status,200);
     const html = await page.text();
     assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
-    assert.match(html,/<footer[\s\S]*?href="mailto:fadeev\.rr@gmail\.com"[\s\S]*?<\/footer>/);
+    assert.match(html,/<footer[\s\S]*?href="mailto:ooo\.lavr\.39@gmail\.com"[\s\S]*?<\/footer>/);
     if (['projects','index'].includes(file)) {
       assert.match(html,/src="images\/lyceum\.svg"/);
       assert.doesNotMatch(html,/lyceum(?:-\d+)?\.jpg/);
@@ -66,7 +74,7 @@ test('Приём заявок', async t => {
   assert.equal((await request(base+'/server.mjs')).status,404);
   assert.equal((await send({}, {'sec-fetch-site':'cross-site'})).status,403);
   for (const extra of [{consent:undefined},{consent:'0'},{consent_version:'old'},{website_url:'bot'},
-      {phone:'7'},{topic:'Смета'},{topic:'Расчёт стоимости работ'},{topic:'Вызов инженера'}]) {
+      {phone:'7'},{topic:'Смета'},{topic:'Обсуждение проекта'},{topic:'Вызов инженера'}]) {
     assert.equal((await send(extra)).status,400);
   }
   async function upload(name, bytes, phone=basic.phone) {
@@ -102,14 +110,19 @@ test('Приём заявок', async t => {
   }
   assert.equal((await send({topic:'Вызов инженера', phone:'+79000000006', address:'Тестовая, 1',
     visitDate:'2099-01-01',visitTime:'12:10'})).status,200);
-  assert.equal((await send({topic:'Расчёт стоимости работ',phone:'+79000000007',
-    object:'Дом',plan:'Пока нет',size:'120 м²'})).status,200);
+  assert.equal((await send({topic:'Обсуждение проекта',phone:'+79000000007',
+    object:'Дом',town:'Калининград',start:'Весной',plan:'Пока нет',size:'120 м²'})).status,200);
   const ids = await readdir(dir);
   assert.equal(ids.length,8);
   assert.equal(notices.length,ids.length);
+  assert.equal(emails.length,ids.length);
+  for (const email of emails) {
+    const body = email.split('\r\n\r\n')[1];
+    assert.equal(Buffer.from(body, 'base64').toString(), 'Новая заявка на сайте СК Лавр. Проверьте закрытую папку заявок.');
+  }
   for (const entry of notices) {
     assert.match(entry.url,/\/sendMessage$/);
-    assert.deepEqual(entry.body,{chat_id:'test',text:'На сайте СК Лавр новая заявка. Проверьте закрытую папку заявок.'});
+    assert.deepEqual(entry.body,{chat_id:'123456789',text:'На сайте СК Лавр новая заявка. Проверьте закрытую папку заявок.'});
   }
   for (const uuid of ids) {
     const folder = join(dir,uuid);

@@ -1,4 +1,5 @@
 // Node.js 22+. Секреты и путь к закрытой папке поступают только из окружения.
+import childProcess from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, realpath, mkdir, writeFile, rm } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative } from 'node:path';
@@ -9,7 +10,7 @@ const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
   '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2'
 };
-const consentVersion = '2026-12-16-2';
+const consentVersion = '2026-12-17';
 const maxFile = 15 * 1024 * 1024;
 const maxBody = maxFile + 32768;
 const cooldown = new Map();
@@ -30,9 +31,13 @@ if (LEADS_DIR) {
 
 function validFields(data) {
   const topic = data.get('topic');
-  const extra = topic === 'Расчёт стоимости работ' ? quizFields
+  const extra = topic === 'Обсуждение проекта' ? quizFields
     : topic === 'Вызов инженера' ? visitFields : topic === 'Смета' ? ['document'] : [];
   const allowed = new Set([...commonFields, ...extra]);
+  if (extra === quizFields) {
+    allowed.add('town');
+    allowed.add('start');
+  }
   for (const [key, value] of data) {
     if (!allowed.delete(key)) return false; // Постороннее или повторное поле.
     if (key !== 'document' && (typeof value !== 'string' || value.length > 120 ||
@@ -85,8 +90,32 @@ async function storeLead(data, attachment) {
   }
 }
 
+// Локальный почтовый агент хостинга. Содержимое заявки остаётся в LEADS_DIR.
+function notifyEmail() {
+  if (!process.env.SENDMAIL_PATH) return;
+  const recipient = 'ooo.lavr.39@gmail.com';
+  const message = [
+    'To: ' + recipient,
+    'Subject: SK Lavr - new website request',
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64', '',
+    Buffer.from('Новая заявка на сайте СК Лавр. Проверьте закрытую папку заявок.').toString('base64').match(/.{1,76}/g).join('\r\n'), ''
+  ].join('\r\n');
+  const mail = childProcess.execFile(process.env.SENDMAIL_PATH, ['-i', recipient], { timeout:10000 }, error => {
+    if (error) console.error('Не удалось передать уведомление почтовому агенту.');
+  });
+  mail.stdin.on('error', () => console.error('Почтовый агент не принял письмо.'));
+  mail.stdin.end(message);
+}
+
 async function notify() {
+  notifyEmail();
   if (!token || !chat) return;
+  if (!/^[1-9]\d*$/.test(chat)) {
+    console.error('Для Telegram укажите числовой ID личного чата.');
+    return;
+  }
   try {
     const result = await fetch('https://api.telegram.org/bot' + token + '/sendMessage', {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(10000),

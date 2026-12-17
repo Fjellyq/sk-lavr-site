@@ -256,10 +256,10 @@ for (const button of all('[data-request]')) {
     one('#attachment').hidden = !estimate;
     one('.methods', dialogForm).hidden = callback;
     const [title, info] = visit
-      ? ['Вызвать инженера на объект', 'Выезд по Калининграду и области бесплатный. Укажите местное время. Мы свяжемся с вами и подтвердим визит.']
-      : estimate ? ['Отправить смету', 'Приложите смету или ведомость. Подготовим предложение за 24 часа.']
+      ? ['Вызвать инженера на объект', 'Бесплатный выезд по Калининграду. За городом условия согласуем заранее. Укажите время по Калининграду.']
+      : estimate ? ['Отправить смету', 'Приложите смету или ведомость. Обсудим стоимость после разговора или встречи.']
       : callback ? ['Заказать звонок', 'Оставьте номер телефона, чтобы обсудить работы на вашем объекте.']
-      : ['Заказать расчёт', topic];
+      : ['Обсудить работы', topic];
     one('#request-title').textContent = title;
     one('#request-info').textContent = info;
     one('[type=submit]', dialogForm).firstChild.textContent = visit ? 'Согласовать выезд ' : 'Отправить заявку ';
@@ -288,7 +288,17 @@ one('.hero a[href="#quiz"]')?.addEventListener('click', event => {
 });
 const steps = all('.quiz > fieldset, .quiz > .last');
 let step = 0;
+const volumeHints = [
+  'Например, дом 120 м², два этажа, газобетон',
+  'Например, квартира 60 м², нужен демонтаж',
+  'Например, 40 м² тротуарной плитки',
+  'Например, ремонт школы, есть ведомость работ'
+];
 function showStep(number) {
+  if (number === 2) {
+    const choice = all('[name=object]', quiz).findIndex(el => el.checked);
+    quiz.elements.size.placeholder = volumeHints[choice] || 'Площадь или описание работ';
+  }
   step = number;
   steps.forEach((item, index) => { item.hidden = index !== step; });
   one('.meter span').textContent = step + 1;
@@ -306,8 +316,8 @@ function advance() {
 one('#next')?.addEventListener('click', advance);
 one('.back')?.addEventListener('click', () => showStep(step - 1));
 one('#unknown')?.addEventListener('click', () => {
-  quiz.elements.size.value = 'Пока не знаю';
-  advance();
+  quiz.elements.size.value = 'Уточним при разговоре';
+  quiz.elements.town.focus();
 });
 
 // Заявки и отправка файлов
@@ -386,7 +396,7 @@ const draftButton = one('.open-draft');
 const delivery = one('.delivery', success);
 const info = one('#success-info');
 const labels = {
-  topic:'Заявка', phone:'Телефон', method:'Как связаться', object:'Объект',
+  topic:'Заявка', phone:'Телефон', method:'Как связаться', object:'Объект', town:'Населённый пункт', start:'Начало работ',
   plan:'Документация', size:'Объём работ', address:'Адрес объекта',
   visitDate:'Дата выезда', visitTime:'Время по Калининграду'
 };
@@ -541,6 +551,9 @@ for (const form of all('form')) {
     if (form === quiz && step < 3) return advance();
     if (!form.elements.consent.checked || !validate(form)) return;
     const data = new FormData(form);
+    for (const key of ['town','start']) {
+      if (!data.get(key)?.trim()) data.delete(key);
+    }
     data.set('topic', form.dataset.topic);
     data.set('consent', '1');
     data.set('phone', normalizePhone(form.elements.phone.value));
