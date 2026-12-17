@@ -627,3 +627,24 @@ button[type=submit]:disabled {cursor:not-allowed}
   .facts strong {display:block;font-size:clamp(13px,3.7vw,16px)}
   .facts span {max-width:165px}
 }
+
+.portfolio-heading p {max-width:760px;margin-top:12px;color:var(--text)}
+.copy-email,.call .copy-email {display:flex;align-items:center;gap:6px;width:fit-content;font-size:15px;font-weight:550;color:inherit;border:0;line-height:1.4;margin-top:14px}
+.call .copy-email {margin:5px 0 0 auto;font-size:13px;color:var(--text)}
+.copy-email svg {color:var(--orange);flex:none}
+.copy-email:hover,.call .copy-email:hover {color:var(--orange)}
+.copy-notice:not(:empty) {position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;background:var(--ink);color:white;padding:10px 16px;border-radius:8px;font-size:14px;width:max-content;max-width:94vw;pointer-events:none}
+header .wrap {min-height:94px}
+@media(max-width:720px) {
+  header .wrap {min-height:86px}
+  .call .copy-email {font-size:12px;gap:4px}
+  .quick>button {display:grid;position:absolute;right:14px;bottom:calc(100% + 14px);width:46px;height:46px;font-size:19px;box-shadow:0 4px 14px #17233338}
+  .quick>button .icon:last-child {display:none}
+  #chat-widget {--chat-bottom:calc(72px + env(safe-area-inset-bottom))}
+  footer {padding-bottom:82px}
+}
+@media(max-width:380px) {
+  .call .copy-email {font-size:11px}
+  .call .copy-email svg {width:12px}
+  header .wrap {gap:5px}
+}

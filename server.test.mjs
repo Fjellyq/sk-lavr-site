@@ -43,7 +43,7 @@ test('Приём заявок', async t => {
     if (['projects','index'].includes(file)) {
       assert.match(html,/src="images\/lyceum\.svg"/);
       assert.doesNotMatch(html,/lyceum(?:-\d+)?\.jpg/);
-      assert.match(html,/<figure><img alt="" hidden>/);
+      assert.match(html,/<figure><figcaption>/);
     }
     if (['index','projects','tenders'].includes(file)) {
       assert.match(html,/Нам доверяют государственные и муниципальные заказчики/);

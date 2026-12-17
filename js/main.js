@@ -22,14 +22,31 @@ window.addEventListener('resize', positionQuickContacts);
 new ResizeObserver(positionQuickContacts).observe(document.body);
 positionQuickContacts();
 function toggle(button, open) {
-  button.setAttribute('aria-expanded', String(open));
+  if (button !== quick || !mobile.matches) button.setAttribute('aria-expanded', String(open));
   if (button === menu) one('#nav').classList.toggle('open', open);
   else one('#channels').hidden = !open && !mobile.matches;
 }
-mobile.addEventListener('change', () => toggle(quick, false));
-toggle(quick, false);
+function syncLauncher() {
+  toggle(quick, false);
+  if (mobile.matches) {
+    quick.removeAttribute('aria-controls');
+    quick.removeAttribute('aria-expanded');
+    quick.setAttribute('aria-label', 'Чат или обратный звонок');
+  } else {
+    quick.setAttribute('aria-controls', 'channels');
+    quick.setAttribute('aria-label', 'Связаться с нами');
+  }
+}
+mobile.addEventListener('change', syncLauncher);
+syncLauncher();
 for (const button of [menu, quick]) {
-  button.addEventListener('click', () => toggle(button, button.ariaExpanded !== 'true'));
+  button.addEventListener('click', () => {
+    if (button === quick) {
+      if (typeof window.LavrChat?.open === 'function') return window.LavrChat.open();
+      if (mobile.matches) return one('.call [data-request]').click();
+    }
+    toggle(button, button.ariaExpanded !== 'true');
+  });
   document.addEventListener('click', event => {
     if (!button.contains(event.target)) toggle(button, false);
   });
@@ -78,19 +95,21 @@ function showPhoto(index) {
   if (!activePhotos.length) return;
   photoIndex = (index + activePhotos.length) % activePhotos.length;
   const photo = activePhotos[photoIndex];
-  const large = one('img', viewer);
+  const large = viewerImage;
   large.hidden = true;
   if (!photo.getAttribute('src')?.trim()) return;
   large.alt = photo.alt;
   large.src = photo.src;
+  one('figure', viewer).prepend(large);
   large.hidden = !large.complete || !large.naturalWidth;
   one('figcaption', viewer).textContent = photo.alt;
   one('.row span', viewer).textContent = (photoIndex + 1) + ' из ' + activePhotos.length;
   one('.row', viewer).hidden = activePhotos.length === 1;
 }
 
+const viewerImage = viewer ? new Image() : null;
 if (viewer) {
-  const large = one('img', viewer);
+  const large = viewerImage;
   large.onload = () => { large.hidden = !large.naturalWidth; };
   large.onerror = () => {
     large.hidden = true;
@@ -98,6 +117,7 @@ if (viewer) {
   };
   viewer.addEventListener('close', () => {
     large.hidden = true;
+    large.remove();
     large.removeAttribute('src');
     activePhotos = [];
   });
@@ -166,23 +186,39 @@ function companyText() {
   const lines = all('#details dl div').map(row => one('dt', row).textContent + ': ' + one('dd', row).textContent);
   return [one('#details strong').textContent, ...lines].join('\r\n');
 }
-one('#copy')?.addEventListener('click', async () => {
-  const value = companyText();
-  const status = one('#feedback');
+async function copyText(value) {
   try {
     await navigator.clipboard.writeText(value);
-    status.textContent = 'Реквизиты скопированы';
+    return true;
   } catch {
     const area = document.createElement('textarea');
     area.value = value;
+    area.style.position = 'fixed';
+    const focus = document.activeElement;
     document.body.append(area);
     area.select();
-    const copied = document.execCommand('copy');
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { /* Ручное копирование ниже. */ }
     area.remove();
-    if (!copied) window.prompt('Скопируйте реквизиты', value);
-    status.textContent = copied ? 'Реквизиты скопированы' : '';
+    focus?.focus({ preventScroll:true });
+    if (!copied) window.prompt('Скопируйте текст', value);
+    return copied;
   }
+}
+one('#copy')?.addEventListener('click', async () => {
+  const copied = await copyText(companyText());
+  one('#feedback').textContent = copied ? 'Реквизиты скопированы' : '';
 });
+let copyTimer;
+for (const button of all('.copy-email')) {
+  button.addEventListener('click', async () => {
+    if (!await copyText(button.textContent.trim())) return;
+    const notice = one('.copy-notice');
+    notice.textContent = 'Электронная почта скопирована';
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { notice.textContent = ''; }, 2200);
+  });
+}
 one('#download')?.addEventListener('click', () => {
   const link = document.createElement('a');
   link.download = 'СК-Лавр.txt';
