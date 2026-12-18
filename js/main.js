@@ -15,7 +15,7 @@ const footer = one('footer');
 for (const year of all('[data-year]')) year.textContent = new Date().getFullYear();
 const nav = one('#nav');
 const call = one('.call');
-const contactActions = all('button', call);
+const contactActions = all('.chat-links, button', call);
 function arrangeHeader() {
   (mobile.matches ? nav : call).append(...contactActions);
   // Sticky-панель останавливается над футером, когда он входит в область просмотра.
@@ -78,7 +78,7 @@ function highlightNav() {
   const active = one('#nav [aria-current]');
   if (one('#contacts') && active) {
     active.removeAttribute('aria-current');
-    one(onContacts ? '#nav a:last-of-type' : '#nav a[href="tenders.html"]').setAttribute('aria-current', 'page');
+    one(onContacts ? '#nav > a:last-of-type' : '#nav a[href="tenders.html"]').setAttribute('aria-current', 'page');
   }
 }
 highlightNav();
@@ -124,14 +124,15 @@ if (viewer) {
     one('.row span', viewer).textContent = (current + 1) + ' / ' + frames.length;
   }
 
-  for (const gallery of all('[data-gallery]')) {
-    const cover = one('.cover', gallery);
-    cover.addEventListener('click', event => {
+  for (const gallery of all('[data-gallery], [data-viewer-group]')) {
+    gallery.addEventListener('click', event => {
+      const link = event.target.closest('a[data-caption]');
+      if (!link) return;
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       frames = all('[data-caption]', gallery);
       one('h2', viewer).textContent = gallery.dataset.title;
-      showPhoto(0);
+      showPhoto(frames.indexOf(link));
       viewer.showModal();
     });
   }
@@ -252,6 +253,12 @@ const request = one('#request');
 const success = one('#success');
 const dialogForm = one('form', request);
 const visitFields = one('#visit-fields');
+const visitToggle = one('#visit-toggle');
+function setVisitFields(open) {
+  visitFields.hidden = visitFields.disabled = !open;
+  visitToggle.setAttribute('aria-expanded', String(open));
+}
+visitToggle.addEventListener('click', () => setVisitFields(visitFields.hidden));
 const localTime = new Intl.DateTimeFormat('sv-SE', {
   timeZone:'Europe/Kaliningrad', year:'numeric', month:'2-digit', day:'2-digit',
   hour:'2-digit', minute:'2-digit', hourCycle:'h23'
@@ -267,21 +274,22 @@ for (const button of all('[data-request]')) {
     dialogForm.reset();
     clearErrors(dialogForm);
     dialogForm.dataset.topic = topic;
-    if (visitFields) {
-      visitFields.hidden = visitFields.disabled = !visit;
-      if (visit) dialogForm.elements.visitDate.min = localTime.format().slice(0, 10);
-    }
+    visitToggle.hidden = visit || estimate;
+    for (const input of all('input', visitFields)) input.required = visit;
+    dialogForm.elements.visitDate.min = localTime.format().slice(0, 10);
+    setVisitFields(visit);
     file.required = estimate;
     file.disabled = !estimate;
     one('#attachment').hidden = !estimate;
-    one('.methods', dialogForm).hidden = callback;
     const [title, info] = visit
       ? ['Вызвать инженера на объект', 'Бесплатный выезд по Калининграду. За городом условия согласуем заранее. Укажите время по Калининграду.']
-      : estimate ? ['Отправить смету', 'Приложите смету или ведомость. Обсудим стоимость после разговора или встречи.']
-      : callback ? ['Заказать звонок', 'Оставьте номер телефона, чтобы обсудить работы на вашем объекте.']
+      : estimate ? ['Отправить смету', '']
+      : callback ? ['Заказать звонок', '']
+      : button.id === 'budget-request' ? ['Обсудить расчёт', topic.replace('Расчёт — ', '')]
       : ['Обсудить работы', topic];
     one('#request-title').textContent = title;
     one('#request-info').textContent = info;
+    one('#request-info').hidden = !info;
     one('[type=submit]', dialogForm).firstChild.textContent = visit ? 'Согласовать выезд ' : 'Отправить заявку ';
     request.showModal();
     request.scrollTop = 0;
@@ -354,11 +362,11 @@ function normalizePhone(value) {
 }
 function validate(form) {
   const { phone, estimate } = form.elements;
-  if (form.dataset.topic === 'Вызов инженера') {
+  if (form === dialogForm && !visitFields.disabled) {
     const { address, visitDate, visitTime } = form.elements;
     address.value = address.value.trim();
-    if (address.value.length < 5) address.setCustomValidity('Укажите населённый пункт, улицу и дом.');
-    if (visitDate.value + ' ' + visitTime.value <= localTime.format()) {
+    if (address.value && address.value.length < 5) address.setCustomValidity('Укажите населённый пункт, улицу и дом.');
+    if (visitDate.value && visitTime.value && visitDate.value + ' ' + visitTime.value <= localTime.format()) {
       visitTime.setCustomValidity('Выберите будущее время по Калининграду.');
     }
   }
@@ -571,7 +579,7 @@ for (const form of all('form')) {
     if (form === quiz && step < 3) return advance();
     if (!form.elements.consent.checked || !validate(form)) return;
     const data = new FormData(form);
-    for (const key of ['town','start']) {
+    for (const key of ['town','start','address','visitDate','visitTime']) {
       if (!data.get(key)?.trim()) data.delete(key);
     }
     data.set('topic', form.dataset.topic);
@@ -639,7 +647,7 @@ function initPrices() {
   let suggested = '';
   function calculate() {
     const item = group.items[type.selectedIndex];
-    one('#budget-fast').dataset.request = 'Расчёт — ' + item.name + ', ' + area.value + ' м²';
+    one('#budget-request').dataset.request = 'Расчёт — ' + item.name + ', ' + area.value + ' м²';
     one('#meters').textContent = area.value + ' м²';
     area.setAttribute('aria-valuetext', area.value + ' м²');
     one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
@@ -650,7 +658,7 @@ function initPrices() {
     all('.price-card', cards).forEach((card, i) => card.setAttribute('aria-pressed', String(i === index)));
     calculate();
   }
-  function discussWork() {
+  function startDetailedQuiz() {
     if (sending) return;
     const index = type.selectedIndex;
     objects[group.direction].checked = true;
@@ -697,7 +705,7 @@ function initPrices() {
       activate(next);
     };
   });
-  one('#budget-request').onclick = discussWork;
+  one('#budget-quiz').onclick = startDetailedQuiz;
   type.addEventListener('change', () => selectWork(type.selectedIndex));
   area.addEventListener('input', calculate);
   activate(tabs[0]);

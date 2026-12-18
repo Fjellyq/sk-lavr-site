@@ -34,6 +34,7 @@ function validFields(data) {
   const extra = topic === 'Обсуждение проекта' ? quizFields
     : topic === 'Вызов инженера' ? visitFields : topic === 'Смета' ? ['document'] : [];
   const allowed = new Set([...commonFields, ...extra]);
+  if (!extra.length) visitFields.forEach(key => allowed.add(key));
   if (extra === quizFields) {
     allowed.add('town');
     allowed.add('start');
@@ -47,14 +48,16 @@ function validFields(data) {
       data.get('consent_version') !== consentVersion || !/^\+7[3489]\d{9}$/.test(data.get('phone')) ||
       !['Звонок','Telegram','WhatsApp'].includes(data.get('method')) ||
       extra.some(key => !data.has(key))) return false;
-  if (topic === 'Вызов инженера') {
-    const day = data.get('visitDate');
-    const time = data.get('visitTime');
-    if (data.get('address').trim().length < 5 || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
-        !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return false;
+  // При обычном обращении можно указать только известные детали выезда.
+  const day = data.get('visitDate');
+  const time = data.get('visitTime');
+  if (data.has('address') && [...data.get('address').trim()].length < 5) return false;
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return false;
+  if (day) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
     const date = new Date(day + 'T00:00:00Z');
     if (isNaN(date.getTime()) || date.toISOString().slice(0,10) !== day ||
-        Date.parse(day + 'T' + time + ':00+02:00') <= Date.now()) return false;
+        Date.parse(day + 'T' + (time || '23:59') + ':00+02:00') <= Date.now()) return false;
   }
   return true;
 }
@@ -194,7 +197,7 @@ const server = createServer(async (req, res) => {
     res.end();
   });
   const resource = path === '/' ? '/index.html' : path;
-  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
+  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/docs\/(?:letter-[12]|permit)\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
   if (req.method !== 'GET' || !allowed.test(resource)) {
     res.writeHead(404, { 'Content-Type': types['.html'] });
     const missing = await readFile(new URL('./404.html',import.meta.url),'utf8');

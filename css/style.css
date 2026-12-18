@@ -306,8 +306,6 @@ progress::-webkit-progress-value {background:var(--accent)}
 .visit-time label,.visit-time input {min-width:0}
 .visit-time input {min-height:48px;appearance:none}
 #visit-fields {min-width:0}
-#request:has(#visit-fields:not([hidden])) {max-width:min(94%,540px)}
-#request:has(#visit-fields:not([hidden])) .field {margin-bottom:14px}
 
 /* Условия договора и порядок работ */
 .assurances {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:36px}
@@ -752,7 +750,7 @@ header nav {justify-content:center}
 #load-map strong {font:700 20px/1.3 var(--title)}
 #load-map span {color:var(--deep);font-weight:650}
 #load-map:hover {border-color:var(--orange)}
-#budget-fast {color:#ffb172;text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-top:6px;font-size:14px;grid-column:2}
+#budget-quiz {color:#ffb172;text-decoration:underline;text-underline-offset:4px;min-height:44px;margin-top:6px;font-size:14px;grid-column:2}
 .intro .buttons {margin-top:24px}
 .intro .buttons a:not(.btn) {text-decoration:underline;color:white;text-underline-offset:4px}
 .error-page {padding:clamp(48px,9vw,140px) 0}
@@ -762,4 +760,94 @@ header nav {justify-content:center}
 @media (max-width:420px) {
   .cookie-notice {font-size:12px}
   .cookie-notice .wrap {gap:10px}
+}
+
+/* Быстрые контакты */
+.chat-links {display:flex;align-items:center;gap:8px}
+.chat-links a {display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:600;font-size:13px;line-height:1.25}
+.chat-links .icon {display:block;width:18px;height:18px;color:inherit}
+header .chat-links a {width:36px;height:36px;border-radius:50%;background:var(--pale);color:#334657}
+header .chat-links a:hover {background:#ffeddd;color:var(--deep)}
+footer .chat-links {gap:14px;color:#41576c;margin-top:3px}
+footer .chat-links a {min-height:32px}
+@media (min-width:768px) {
+  header .call {display:grid;grid-template-columns:auto auto;align-items:center;column-gap:16px}
+  header .call>.chat-links {grid-area:1/1/4/2}
+  .call>button,.call>a {grid-column:2;justify-self:end}
+}
+@media (max-width:767px) {
+  header .call .chat-links {display:none}
+  #nav .chat-links {border-top:1px solid var(--line);padding-top:10px}
+  #nav .chat-links a {padding:0;border:0;width:44px;height:44px}
+  #nav .chat-links .icon {display:block}
+}
+
+/* Быстрая заявка */
+#request {max-width:min(94%,510px);padding:clamp(22px,3vw,34px)}
+#request h2 {padding-right:30px}
+#request-info {margin:10px 0 0;color:var(--text);font-size:15px}
+#request form {margin-top:18px}
+#request .field {margin-bottom:14px}
+#request .methods {margin-bottom:12px}
+#request .methods label {min-height:44px}
+#visit-toggle {display:flex;align-items:baseline;gap:7px;text-align:left;color:var(--deep);font-size:14px;font-weight:600;line-height:1.45;min-height:44px;padding-block:9px}
+#visit-toggle::before {content:"+";font-size:19px;line-height:1}
+#visit-toggle[aria-expanded=true]::before {content:"−"}
+#visit-fields {margin-top:8px}
+#visit-fields legend {margin-bottom:10px;color:var(--text);font-weight:550;font-size:13px}
+#request .consent {margin:8px 0 16px}
+#file-info {display:block;line-height:1.45;margin-top:6px}
+@media(max-width:540px) {
+  #request {padding:22px 16px}
+  #request .methods {gap:5px}
+  #request .methods label {padding:8px 4px;gap:4px}
+  #request .methods input {flex:none}
+  #request .consent,#request .draft-note {font-size:12px}
+  #request .btn {min-height:48px}
+}
+
+/* Благодарственные письма и документы */
+.documents {margin-top:clamp(28px,3.4vw,46px);border-top:1px solid var(--line);padding-top:clamp(24px,3vw,38px)}
+.documents h2 {font-size:clamp(22px,2vw,30px);text-wrap:balance}
+.document-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.document {display:flex;align-items:center;gap:clamp(12px,1.4vw,20px);padding:16px;min-width:0;border:1px solid var(--line);border-radius:16px;cursor:zoom-in}
+.document img {width:clamp(76px,7vw,102px);height:auto;aspect-ratio:3/4;object-fit:contain;border-radius:6px;background:var(--pale)}
+.document span {font-weight:650;font-size:clamp(14px,1.15vw,16px);line-height:1.45;overflow-wrap:anywhere}
+.document .icon {margin-left:auto;color:var(--deep)}
+.document:hover {border-color:var(--orange)}
+.flagship-pair a {display:grid;position:relative;cursor:zoom-in}
+.flagship-pair a:focus-visible {outline-offset:-5px;z-index:1}
+.flagship-pair figcaption {display:flex;align-items:center;justify-content:center;gap:8px}
+.flagship-pair figcaption::after {content:"+";width:22px;line-height:20px;border:1px solid #ffffffa8;border-radius:50%;font-size:16px}
+
+/* На главной школа представлена отдельным кейсом. */
+@media(min-width:1001px) {
+  .home .projects {grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,1.6vw,24px)}
+  .home .cover {aspect-ratio:1.55}
+  .home .project-body {padding:clamp(16px,1.5vw,22px) clamp(16px,1.55vw,24px) 12px}
+  .home .project-tags {font-size:12px}
+  .home .project-actions {gap:8px}
+  .home .project-actions .link,.home .project-actions a {font-size:14px}
+}
+@media(min-width:1001px) and (max-width:1239px) {
+  .home .project-actions .icon {display:none}
+  .home .project-actions .link,.home .project-actions a {font-size:13px}
+  .document {padding:12px;gap:10px}
+  .document .icon {display:none}
+}
+@media(min-width:768px) and (max-width:1000px) {
+  .home .projects {grid-template-columns:1fr}
+  .home .project {display:grid;grid-template-columns:41% minmax(0,1fr)}
+  .home .cover {height:100%;aspect-ratio:auto}
+}
+@media(max-width:1000px) {
+  .document-grid {gap:10px}
+  .document {flex-direction:column;justify-content:center;text-align:center;gap:10px;padding:14px 10px}
+  .document .icon {display:none}
+}
+@media(max-width:720px) {
+  .document-grid {display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:3px 3px 10px;margin-inline:-3px}
+  .document {flex:0 0 min(78%,264px);scroll-snap-align:center}
+  .document img {width:106px}
+  .document span {max-width:180px}
 }

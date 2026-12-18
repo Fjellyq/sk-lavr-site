@@ -76,6 +76,7 @@ test('Приём заявок', async t => {
   assert.equal((await request(base+'/server.mjs')).status,404);
   assert.equal((await send({}, {'sec-fetch-site':'cross-site'})).status,403);
   for (const extra of [{consent:undefined},{consent:'0'},{consent_version:'old'},{website_url:'bot'},
+      {visitDate:'2099-02-31'},{visitTime:'24:00'},{address:'x'},
       {phone:'7'},{topic:'Смета'},{topic:'Обсуждение проекта'},{topic:'Вызов инженера'}]) {
     assert.equal((await send(extra)).status,400);
   }
@@ -114,8 +115,10 @@ test('Приём заявок', async t => {
     visitDate:'2099-01-01',visitTime:'12:10'})).status,200);
   assert.equal((await send({topic:'Обсуждение проекта',phone:'+79000000007',
     object:'Дом',town:'Калининград',start:'Весной',plan:'Пока нет',size:'120 м²'})).status,200);
+  assert.equal((await send({topic:'Расчёт — Коробка дома, 120 м²',phone:'+79000000008',
+    visitTime:'11:15'})).status,200);
   const ids = await readdir(dir);
-  assert.equal(ids.length,8);
+  assert.equal(ids.length,9);
   assert.equal(notices.length,ids.length);
   assert.equal(emails.length,ids.length);
   for (const email of emails) {
@@ -129,6 +132,10 @@ test('Приём заявок', async t => {
   for (const uuid of ids) {
     const folder = join(dir,uuid);
     const item = JSON.parse(await readFile(join(folder,'lead.json'),'utf8'));
+    if (item.phone === '+79000000008') {
+      assert.equal(item.visitTime,'11:15');
+      assert.ok(!item.visitDate && !item.address);
+    }
     if (item.document) {
       assert.match(item.document,/^document\.(pdf|docx?|xlsx?)$/);
       assert.ok((await readFile(join(folder,item.document))).length);
@@ -136,14 +143,22 @@ test('Приём заявок', async t => {
   }
 });
 
-test('Портфолио — четыре галереи, относительные пути и точный регистр файлов', async () => {
+test('Портфолио — три карточки и отдельный кейс на главной, четыре в каталоге, относительные пути и точный регистр файлов', async () => {
   const counts = { lyceum:4, school:3, garden:3, facade:2 };
   const root = new URL('./', import.meta.url);
   for (const file of ['index.html','projects.html']) {
     const html = await readFile(new URL(file,root),'utf8');
     const cards = [...html.matchAll(/<article class="project" id="([^"]+)"[\s\S]*?<\/article>/g)];
-    assert.equal(cards.length, 4);
-    assert.deepEqual(new Set(cards.map(m=>m[1])),new Set(Object.keys(counts)));
+    const ids = Object.keys(counts).filter(id => file === 'projects.html' || id !== 'school');
+    assert.equal(cards.length, ids.length);
+    if (file === 'index.html') {
+      assert.equal((html.match(/id="school"/g)||[]).length, 1);
+      const school = html.split('id="school"')[1].split('</div>')[0];
+      assert.equal((school.match(/data-caption=/g)||[]).length, counts.school);
+      assert.equal((html.match(/class="document" href="images\/docs\//g)||[]).length, 3);
+      assert.match(html,/id="budget-request" data-request=/);
+    }
+    assert.deepEqual(new Set(cards.map(m=>m[1])),new Set(ids));
     for (const [card,id] of cards) {
       const frames = [...card.matchAll(/href="(images\/[^"]+\.webp)" data-caption="([^"]+)"/g)];
       assert.equal(new Set(frames.map(m=>m[1])).size, counts[id], id);
