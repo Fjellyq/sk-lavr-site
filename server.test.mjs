@@ -39,23 +39,26 @@ test('Приём заявок', async t => {
     for (const [key,value] of Object.entries({...basic,...extra})) {
       if (value !== undefined) body.set(key,value);
     }
-    return request(base+'/api/send-lead', { method:'POST', headers, body });
+    return request(base+'/send.php', { method:'POST', headers, body });
   }
 
-  for (const file of ['index','projects','services','tenders','privacy','consent']) {
+  for (const file of ['index','projects','services','tenders','privacy','consent','404']) {
     const page = await request(base+'/'+file+'.html');
     assert.equal(page.status,200);
     const html = await page.text();
     assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
     assert.match(html,/<footer[\s\S]*?href="mailto:ooo\.lavr\.39@gmail\.com"[\s\S]*?<\/footer>/);
     if (['projects','index'].includes(file)) {
-      assert.match(html,/src="images\/lyceum\.svg"/);
+      assert.match(html,/src="images\/35lic\/entrance-after-cover\.webp"/);
       assert.doesNotMatch(html,/lyceum(?:-\d+)?\.jpg/);
       assert.match(html,/<figure><figcaption>/);
     }
     if (['index','projects','tenders'].includes(file)) {
       assert.match(html,/Нам доверяют государственные и муниципальные заказчики/);
       assert.match(html,/Музей Мирового океана/);
+    }
+    for (const [,path] of html.matchAll(/(?:src|href)="(images\/[^"]+)"/g)) {
+      assert.equal((await request(base+'/'+path)).status,200,path);
     }
     if (file === 'projects') assert.match(html,/Советском проспекте/);
     for (const [form] of html.matchAll(/<form\b[\s\S]*?<\/form>/g)) {

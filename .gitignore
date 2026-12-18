@@ -1,0 +1,8 @@
+/_originals_backup/
+/dist/
+/.env
+/images/*/*.jpg
+/images/*/*.png
+/images/*/*.mp4
+dist-*/
+/lavr-config.php

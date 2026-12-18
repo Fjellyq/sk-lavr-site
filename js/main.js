@@ -1,5 +1,5 @@
 // Единый POST на том же домене. Секреты и доставка уведомлений — только на сервере.
-const API_ENDPOINT = '/api/send-lead';
+const API_ENDPOINT = 'send.php';
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
 const RATE_KEY = 'lavr.lead.nextAllowed';
 const INTERVAL_MS = 30000;
@@ -96,97 +96,82 @@ all('.slider button').forEach((button, index) => {
   });
 });
 
-// Перечисляем только опубликованные снимки, чтобы не запрашивать отсутствующие файлы.
-const projectStages = {
-  garden: [],
-  lyceum: [],
-  basement: [],
-  school: []
-};
+// Обложки загружаются вместе со страницей, полные кадры — при открытии.
 const viewer = one('#photo-viewer');
-let activePhotos = [];
-let photoIndex = 0;
-
-function showPhoto(index) {
-  if (!activePhotos.length) return;
-  photoIndex = (index + activePhotos.length) % activePhotos.length;
-  const photo = activePhotos[photoIndex];
-  const large = viewerImage;
-  large.hidden = true;
-  if (!photo.getAttribute('src')?.trim()) return;
-  large.alt = photo.alt;
-  large.src = photo.src;
-  one('figure', viewer).prepend(large);
-  large.hidden = !large.complete || !large.naturalWidth;
-  one('figcaption', viewer).textContent = photo.alt;
-  one('.row span', viewer).textContent = (photoIndex + 1) + ' из ' + activePhotos.length;
-  one('.row', viewer).hidden = activePhotos.length === 1;
-}
-
-const viewerImage = viewer ? new Image() : null;
 if (viewer) {
-  const large = viewerImage;
-  large.onload = () => { large.hidden = !large.naturalWidth; };
-  large.onerror = () => {
-    large.hidden = true;
-    one('figcaption', viewer).textContent = 'Фотография временно недоступна.';
-  };
-  viewer.addEventListener('close', () => {
-    large.hidden = true;
-    large.remove();
-    large.removeAttribute('src');
-    activePhotos = [];
-  });
+  const figure = one('figure', viewer);
+  const caption = one('figcaption', viewer);
+  const thumbs = one('.photo-thumbs', viewer);
   const [previous, next] = all('.row button', viewer);
-  previous.onclick = () => showPhoto(photoIndex - 1);
-  next.onclick = () => showPhoto(photoIndex + 1);
+  let frames = [];
+  let current = 0;
+  let touch;
+
+  function showPhoto(index) {
+    if (!frames.length) return;
+    current = (index + frames.length) % frames.length;
+    const frame = frames[current];
+    const large = new Image();
+    large.alt = frame.dataset.caption;
+    large.loading = 'lazy';
+    large.onerror = () => {
+      if (!large.isConnected) return;
+      large.hidden = true;
+      caption.textContent = 'Фото недоступно. Перейдите к следующему кадру.';
+    };
+    large.src = frame.href;
+    caption.textContent = large.alt;
+    figure.replaceChildren(large, caption);
+    one('.row span', viewer).textContent = (current + 1) + ' из ' + frames.length;
+    all('button', thumbs).forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
+  }
+
+  for (const gallery of all('[data-gallery]')) {
+    const cover = one('a', gallery);
+    cover.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      frames = all('a', gallery);
+      one('h2', viewer).textContent = gallery.dataset.title;
+      thumbs.replaceChildren(...frames.map((frame, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        const thumb = new Image();
+        thumb.alt = frame.dataset.caption;
+        thumb.loading = 'lazy';
+        thumb.src = frame.href;
+        button.append(thumb);
+        button.onclick = () => showPhoto(index);
+        return button;
+      }));
+      showPhoto(0);
+      viewer.showModal();
+    });
+  }
+  previous.onclick = () => showPhoto(current - 1);
+  next.onclick = () => showPhoto(current + 1);
   viewer.addEventListener('keydown', event => {
     if (event.key === 'ArrowLeft') previous.click();
     if (event.key === 'ArrowRight') next.click();
   });
+  figure.addEventListener('touchstart', e => {
+    touch = e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive:true });
+  figure.addEventListener('touchcancel', () => { touch = null; });
+  figure.addEventListener('touchend', e => {
+    if (!touch) return;
+    const dx = e.changedTouches[0].clientX - touch.clientX;
+    const dy = e.changedTouches[0].clientY - touch.clientY;
+    touch = null;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)*1.4) showPhoto(current + (dx < 0 ? 1 : -1));
+  }, { passive:true });
+  viewer.addEventListener('close', () => {
+    figure.replaceChildren(caption);
+    thumbs.replaceChildren();
+    frames = [];
+    touch = null;
+  });
 }
-
-async function loadGallery(gallery) {
-  const stages = projectStages[gallery.dataset.gallery];
-  if (!stages?.length || !viewer) return;
-  const cover = one('img', gallery);
-  const title = gallery.dataset.title || cover.alt;
-  const photos = await Promise.all(stages.map(async ([file, caption]) => {
-    if (!file?.trim()) return null;
-    const image = new Image();
-    image.src = 'images/' + file;
-    image.alt = caption;
-    try {
-      await image.decode();
-      return image;
-    } catch {
-      return null;
-    }
-  }));
-  const available = photos.filter(Boolean);
-  if (!available.length) {
-    cover.onerror = () => { cover.hidden = true; };
-    if (cover.complete && !cover.naturalWidth) cover.hidden = true;
-    return;
-  }
-  gallery.dataset.count = available.length;
-  gallery.replaceChildren(...available.map((image, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-label', 'Увеличить фото — ' + image.alt);
-    const label = document.createElement('span');
-    label.textContent = image.alt;
-    button.append(image, label);
-    button.onclick = () => {
-      activePhotos = available;
-      one('h2', viewer).textContent = title;
-      showPhoto(index);
-      viewer.showModal();
-    };
-    return button;
-  }));
-}
-all('[data-gallery]').forEach(loadGallery);
 const filters = all('[data-filter]');
 for (const button of filters) {
   button.addEventListener('click', () => {
@@ -502,7 +487,7 @@ async function submitToServer(data) {
   try {
     const response = await fetch(API_ENDPOINT, {
       method:'POST', body:data, mode:'same-origin', redirect:'error', cache:'no-store',
-      signal:AbortSignal.timeout(data.has('document') ? 60000 : 12000)
+      signal:AbortSignal.timeout(data.has('document') ? 90000 : 25000)
     });
     if (response.status >= 500 || [404,405,408,410].includes(response.status)) return null;
     if (response.ok && (await response.json()).ok !== true) return null;
@@ -635,6 +620,7 @@ function initPrices() {
   let suggested = '';
   function calculate() {
     const item = group.items[type.selectedIndex];
+    one('#budget-fast').dataset.request = 'Расчёт — ' + item.name + ', ' + area.value + ' м²';
     one('#meters').textContent = area.value + ' м²';
     area.setAttribute('aria-valuetext', area.value + ' м²');
     one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
@@ -699,3 +685,49 @@ function initPrices() {
   one('#prices').hidden = false;
 }
 if (one('#prices') && quiz) initPrices();
+
+// Не подключаем стороннюю карту до явного выбора пользователя.
+one('#load-map')?.addEventListener('click', event => {
+  const button = event.currentTarget;
+  const frame = document.createElement('iframe');
+  frame.title = 'Офис СК Лавр на Яндекс Картах';
+  frame.referrerPolicy = 'no-referrer';
+  frame.src = button.dataset.map;
+  frame.allowFullscreen = true;
+  button.replaceWith(frame);
+});
+const cookieNotice = one('.cookie-notice');
+if (cookieNotice) {
+  const key = 'lavr.notice.v1';
+  try { cookieNotice.hidden = localStorage.getItem(key) === 'seen'; }
+  catch { cookieNotice.hidden = false; }
+  one('button', cookieNotice).onclick = () => {
+    cookieNotice.hidden = true;
+    try { localStorage.setItem(key, 'seen'); } catch { /* Закрыто до перезагрузки. */ }
+  };
+}
+
+// Не обрезаем длинные номера и не превращаем ошибочный ввод в корректный телефон.
+for (const phone of all('input[type=tel]')) {
+  phone.addEventListener('input', event => {
+    const value = phone.value;
+    if (event.isComposing || /[^+0-9 ()-]/.test(value) || value.slice(1).includes('+')) return;
+    let digits = value.replace(/\D/g, '');
+    if (!digits) { phone.value = ''; return; }
+    if (digits.length > 11 || (value.startsWith('+') && digits[0] !== '7')) return;
+    const local = !/^[78]/.test(digits) || (digits.length === 10 && !value.startsWith('+') && event.inputType !== 'insertText');
+    if (local && digits.length > 10) return;
+    const at = phone.selectionStart ?? value.length;
+    const before = value.slice(0,at).replace(/\D/g,'').length + Number(local);
+    if (!local) digits = digits.slice(1);
+    const formatted = '+7' + (digits ? ' (' + digits.slice(0,3) : '') +
+      (digits.length > 3 ? ') ' + digits.slice(3,6) : '') +
+      (digits.length > 6 ? '-' + digits.slice(6,8) : '') +
+      (digits.length > 8 ? '-' + digits.slice(8) : '');
+    phone.value = formatted;
+    if (at < value.length) {
+      const pos = [...formatted.matchAll(/\d/g)][before - 1]?.index ?? 0;
+      phone.setSelectionRange(pos + 1, pos + 1);
+    }
+  });
+}

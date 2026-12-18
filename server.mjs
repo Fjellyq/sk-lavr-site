@@ -8,7 +8,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chat, PORT = 8080, LEADS_DIR } = process.env;
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
-  '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2'
+  '.txt':'text/plain; charset=utf-8', '.xml':'application/xml', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2'
 };
 const consentVersion = '2026-12-17';
 const maxFile = 15 * 1024 * 1024;
@@ -187,15 +187,19 @@ async function receive(request, response) {
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','no-referrer');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; frame-src https://yandex.ru");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; frame-src https://yandex.ru");
   const path = req.url.split('?')[0];
-  if (req.method === 'POST' && path === '/api/send-lead') return receive(req, res).catch(() => {
+  if (req.method === 'POST' && ['/send.php','/api/send-lead'].includes(path)) return receive(req, res).catch(() => {
     if (!res.headersSent) res.writeHead(500);
     res.end();
   });
   const resource = path === '/' ? '/index.html' : path;
-  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent)\.html|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
-  if (req.method !== 'GET' || !allowed.test(resource)) return res.writeHead(404).end();
+  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
+  if (req.method !== 'GET' || !allowed.test(resource)) {
+    res.writeHead(404, { 'Content-Type': types['.html'] });
+    const missing = await readFile(new URL('./404.html',import.meta.url),'utf8');
+    return res.end(missing.replace('<head>', '<head><base href="/">'));
+  }
   try {
     const ext = extname(resource);
     const data = await readFile(new URL('.' + resource, import.meta.url));
