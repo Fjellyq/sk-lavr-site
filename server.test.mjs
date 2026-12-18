@@ -60,7 +60,6 @@ test('Приём заявок', async t => {
     for (const [,path] of html.matchAll(/(?:src|href)="(images\/[^"]+)"/g)) {
       assert.equal((await request(base+'/'+path)).status,200,path);
     }
-    if (file === 'projects') assert.match(html,/Советском проспекте/);
     for (const [form] of html.matchAll(/<form\b[\s\S]*?<\/form>/g)) {
       assert.match(form,/name="consent" required/);
       const methods = [...form.matchAll(/name="method" value="([^"]+)"/g)];
@@ -133,6 +132,41 @@ test('Приём заявок', async t => {
     if (item.document) {
       assert.match(item.document,/^document\.(pdf|docx?|xlsx?)$/);
       assert.ok((await readFile(join(folder,item.document))).length);
+    }
+  }
+});
+
+test('Портфолио — четыре галереи, относительные пути и точный регистр файлов', async () => {
+  const counts = { lyceum:4, school:3, garden:3, facade:2 };
+  const root = new URL('./', import.meta.url);
+  for (const file of ['index.html','projects.html']) {
+    const html = await readFile(new URL(file,root),'utf8');
+    const cards = [...html.matchAll(/<article class="project" id="([^"]+)"[\s\S]*?<\/article>/g)];
+    assert.equal(cards.length, 4);
+    assert.deepEqual(new Set(cards.map(m=>m[1])),new Set(Object.keys(counts)));
+    for (const [card,id] of cards) {
+      const frames = [...card.matchAll(/href="(images\/[^"]+\.webp)" data-caption="([^"]+)"/g)];
+      assert.equal(new Set(frames.map(m=>m[1])).size, counts[id], id);
+      assert.match(card,/class="photo-count"/);
+      assert.ok(card.includes(counts[id]+' фото</span>'));
+      assert.doesNotMatch(card,/vkvideo|photo-thumbs/);
+    }
+    assert.ok(html.indexOf('class="flagship dark"') > cards.at(-1).index);
+    assert.match(html,/https:\/\/vkvideo.ru\/video-14534763_456265647/);
+    const refs = html.matchAll(/(?:src|href|property="og:image" content)="([^"]+)"/g);
+    for (const [,ref] of refs) {
+      if (!/\.(?:jpg|webp|svg)(?:\?|$)/i.test(ref)) continue;
+      const path = ref.split('?')[0];
+      assert.match(path,/^images\/[a-z0-9/-]+\.(?:webp|jpg|svg)$/);
+      let dir = root;
+      for (const name of path.split('/')) {
+        assert.ok((await readdir(dir)).includes(name), file+' — '+ref);
+        dir = new URL(name+'/',dir);
+      }
+    }
+    if (file === 'projects.html') {
+      assert.deepEqual([...html.matchAll(/data-filter="([^"]+)"/g)].map(m=>m[1]),['all','municipal','facade','land']);
+      assert.doesNotMatch(html,/Советском проспекте|data-category="premises"/);
     }
   }
 });

@@ -101,7 +101,6 @@ const viewer = one('#photo-viewer');
 if (viewer) {
   const figure = one('figure', viewer);
   const caption = one('figcaption', viewer);
-  const thumbs = one('.photo-thumbs', viewer);
   const [previous, next] = all('.row button', viewer);
   let frames = [];
   let current = 0;
@@ -112,7 +111,7 @@ if (viewer) {
     current = (index + frames.length) % frames.length;
     const frame = frames[current];
     const large = new Image();
-    large.alt = frame.dataset.caption;
+    large.alt = one('h2', viewer).textContent + ' — ' + frame.dataset.caption;
     large.loading = 'lazy';
     large.onerror = () => {
       if (!large.isConnected) return;
@@ -120,30 +119,18 @@ if (viewer) {
       caption.textContent = 'Фото недоступно. Перейдите к следующему кадру.';
     };
     large.src = frame.href;
-    caption.textContent = large.alt;
+    caption.textContent = frame.dataset.caption;
     figure.replaceChildren(large, caption);
-    one('.row span', viewer).textContent = (current + 1) + ' из ' + frames.length;
-    all('button', thumbs).forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
+    one('.row span', viewer).textContent = (current + 1) + ' / ' + frames.length;
   }
 
   for (const gallery of all('[data-gallery]')) {
-    const cover = one('a', gallery);
+    const cover = one('.cover', gallery);
     cover.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      frames = all('a', gallery);
+      frames = all('[data-caption]', gallery);
       one('h2', viewer).textContent = gallery.dataset.title;
-      thumbs.replaceChildren(...frames.map((frame, index) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        const thumb = new Image();
-        thumb.alt = frame.dataset.caption;
-        thumb.loading = 'lazy';
-        thumb.src = frame.href;
-        button.append(thumb);
-        button.onclick = () => showPhoto(index);
-        return button;
-      }));
       showPhoto(0);
       viewer.showModal();
     });
@@ -167,17 +154,49 @@ if (viewer) {
   }, { passive:true });
   viewer.addEventListener('close', () => {
     figure.replaceChildren(caption);
-    thumbs.replaceChildren();
     frames = [];
     touch = null;
   });
 }
+// Карточки остаются в DOM, чтобы сохранять доступ по якорям и не перезагружать обложки.
 const filters = all('[data-filter]');
-for (const button of filters) {
-  button.addEventListener('click', () => {
-    filters.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    for (const card of all('[data-category]')) {
-      card.hidden = !['all', card.dataset.category].includes(button.dataset.filter);
+if (filters.length) {
+  const grid = one('#projects');
+  const cards = all('[data-category]', grid);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let resize;
+
+  function filterProjects(category) {
+    const height = grid.getBoundingClientRect().height;
+    resize?.cancel();
+    for (const button of filters) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === category));
+    }
+    const visible = cards.filter(card => category === 'all' || card.dataset.category === category);
+    cards.forEach(card => { card.hidden = !visible.includes(card); });
+    grid.classList.toggle('single', visible.length === 1);
+    one('.project-total').textContent = visible.length + (visible.length === 1 ? ' объект' : ' объекта');
+
+    if (reduceMotion.matches || !grid.animate) return;
+    const target = grid.getBoundingClientRect().height;
+    const timing = { duration:240, easing:'ease-out' };
+    if (height !== target) {
+      resize = grid.animate({ height:[height + 'px', target + 'px'], overflow:['clip','clip'] }, timing);
+    }
+    visible.forEach(card => card.animate({ opacity:[0.4,1], transform:['translateY(5px)','none'] }, timing));
+  }
+
+  for (const button of filters) {
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') !== 'true') filterProjects(button.dataset.filter);
+    });
+  }
+  window.addEventListener('hashchange', () => {
+    const card = cards.find(item => '#' + item.id === location.hash);
+    if (card?.hidden) {
+      filterProjects('all');
+      resize?.finish();
+      card.scrollIntoView({ block:'start' });
     }
   });
 }
