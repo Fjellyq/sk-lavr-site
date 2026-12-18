@@ -10,9 +10,24 @@ const all = (selector, parent = document) => [...parent.querySelectorAll(selecto
 // Меню, быстрые контакты и галерея
 const menu = one('.menu');
 const quick = one('.quick > button');
-const mobile = matchMedia('(max-width: 720px)');
+const mobile = matchMedia('(max-width: 767px)');
 const footer = one('footer');
+for (const year of all('[data-year]')) year.textContent = new Date().getFullYear();
+const nav = one('#nav');
+const call = one('.call');
+const contactActions = all('button', call);
+function arrangeHeader() {
+  (mobile.matches ? nav : call).append(...contactActions);
+  // Sticky-панель останавливается над футером, когда он входит в область просмотра.
+  if (mobile.matches) footer.before(quick.parentElement);
+  else footer.after(quick.parentElement);
+  toggle(menu, false);
+}
+arrangeHeader();
+mobile.addEventListener('change', arrangeHeader);
+matchMedia('(max-width: 1000px)').addEventListener('change', () => toggle(menu, false));
 function positionQuickContacts() {
+  if (mobile.matches) return;
   const visibleFooter = Math.max(0, window.innerHeight - footer.getBoundingClientRect().top);
   const space = Math.min(visibleFooter, Math.max(0, window.innerHeight - 290));
   quick.parentElement.style.setProperty('--footer-space', space + 'px');
@@ -43,15 +58,16 @@ for (const button of [menu, quick]) {
   button.addEventListener('click', () => {
     if (button === quick) {
       if (typeof window.LavrChat?.open === 'function') return window.LavrChat.open();
-      if (mobile.matches) return one('.call [data-request]').click();
+      if (mobile.matches) return one('header [data-request]').click();
     }
-    toggle(button, button.ariaExpanded !== 'true');
+    toggle(button, button.getAttribute('aria-expanded') !== 'true');
+    if (button === menu && nav.classList.contains('open')) one('a', nav).focus({ preventScroll:true });
   });
   document.addEventListener('click', event => {
     if (!button.contains(event.target)) toggle(button, false);
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && button.ariaExpanded === 'true') {
+    if (event.key === 'Escape' && button.getAttribute('aria-expanded') === 'true') {
       toggle(button, false);
       button.focus();
     }
@@ -62,7 +78,7 @@ function highlightNav() {
   const active = one('#nav [aria-current]');
   if (one('#contacts') && active) {
     active.removeAttribute('aria-current');
-    one(onContacts ? '#nav a:last-child' : '#nav a[href="tenders.html"]').setAttribute('aria-current', 'page');
+    one(onContacts ? '#nav a:last-of-type' : '#nav a[href="tenders.html"]').setAttribute('aria-current', 'page');
   }
 }
 highlightNav();
@@ -433,7 +449,7 @@ function saveDraft(data) {
 }
 function showReceipt(draft, visit = false) {
   delivery.hidden = !draft;
-  one('#success-title').textContent = 'Заявка принята!';
+  one('#success-title').textContent = draft ? (draft.temporary ? 'Заявка подготовлена' : 'Заявка сохранена') : 'Заявка принята!';
   if (draft) {
     info.textContent = draft.temporary
       ? 'Текст доступен только в этом окне. Чтобы мы получили заявку, отправьте её по почте или в чате.'
@@ -527,7 +543,7 @@ async function sendLead(form, data) {
 
 for (const form of all('form')) {
   if (staticHosting) {
-    one('.draft-note', form).textContent = 'Заявка сохранится в браузере на 24 часа. Затем отправьте её по почте или в мессенджере.';
+    one('.draft-note', form).textContent = 'Сохраним заявку на 24 часа в браузере. Для передачи нам отправьте её по почте или в мессенджере.';
   }
   const submit = one('[type=submit]', form);
   const back = one('.back', form);
@@ -583,3 +599,100 @@ for (const form of all('form')) {
   });
 }
 window.addEventListener('pageshow', () => all('form').forEach(syncSubmit));
+
+// Ориентиры для Калининграда. rate — рубли за м², direction — индекс ответа в квизе с нуля.
+const PRICE_GROUPS = {
+  houses: { direction:0, basis:'с материалами', items:[
+    { name:'Коробка дома', rate:45500, detail:'Фундамент, стены из газобетона и кровля' },
+    { name:'Тёплый контур', rate:64500, detail:'Коробка, утепление, окна и входная дверь' },
+    { name:'Дом под отделку', rate:81500, detail:'Тёплый контур, инженерные сети и стяжка' }
+  ] },
+  repairs: { direction:1, basis:'за работу', items:[
+    { name:'Косметический ремонт', rate:6000, detail:'Обновление стен, потолков и покрытий пола' },
+    { name:'Капитальный ремонт', rate:10500, detail:'Демонтаж, выравнивание и замена коммуникаций' },
+    { name:'Отделка новостройки', rate:12000, detail:'От черновых работ до монтажа чистовых покрытий' }
+  ] },
+  exterior: { direction:2, basis:'за работу', items:[
+    { name:'Монтаж металлочерепицы', rate:1200, detail:'Укладка и крепление листов на обрешётку' },
+    { name:'Рулонная кровля', rate:1200, detail:'Утепление и наплавление двух слоёв покрытия' },
+    { name:'Клинкерный фасад', rate:2500, detail:'Облицовка плиткой без утепления стен' }
+  ] },
+  grounds: { direction:2, basis:'за работу', items:[
+    { name:'Тротуарная плитка', rate:550, detail:'Укладка плитки на готовое основание' },
+    { name:'Мощение с основанием', rate:1200, detail:'Подготовка песчано-щебёночного слоя и мощение' },
+    { name:'Планировка песка', rate:300, detail:'Выравнивание песчаного слоя по отметкам' }
+  ] }
+};
+
+function initPrices() {
+  const tabs = all('.price-tabs button');
+  const cards = one('.price-cards');
+  const area = one('#area');
+  const type = one('#work-type');
+  const objects = all('[name=object]', quiz);
+  const format = value => value.toLocaleString('ru-RU', { useGrouping:'always' });
+  let group;
+  let suggested = '';
+  function calculate() {
+    const item = group.items[type.selectedIndex];
+    one('#meters').textContent = area.value + ' м²';
+    area.setAttribute('aria-valuetext', area.value + ' м²');
+    one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
+    all('.price-card', cards).forEach((card, i) => card.classList.toggle('selected', i === type.selectedIndex));
+  }
+  function choose(index) {
+    if (sending) return;
+    type.selectedIndex = index;
+    calculate();
+    objects[group.direction].checked = true;
+    const field = quiz.elements.size;
+    if (!field.value.trim() || field.value === suggested) {
+      suggested = group.items[index].name + ', ' + area.value + ' м²';
+      field.value = suggested;
+    }
+    showStep(0);
+    objects[group.direction].focus({ preventScroll:true });
+    (mobile.matches ? quiz : one('#quiz')).scrollIntoView({ block:'start' });
+  }
+  quiz.addEventListener('change', event => {
+    if (event.target.name === 'object' && quiz.elements.size.value === suggested) quiz.elements.size.value = '';
+  });
+  function activate(tab) {
+    tabs.forEach(button => {
+      button.setAttribute('aria-selected', String(button === tab));
+      button.tabIndex = button === tab ? 0 : -1;
+    });
+    one('#price-panel').setAttribute('aria-labelledby', tab.id);
+    group = PRICE_GROUPS[tab.id];
+    type.replaceChildren(...group.items.map(item => new Option(item.name)));
+    cards.replaceChildren(...group.items.map((item, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'price-card';
+      card.innerHTML = `<span><strong>${item.name}</strong><small>${item.detail}</small></span>
+        <span class="rate">от ${format(item.rate)} ₽/м²<small>${group.basis}</small></span>
+        <span class="price-arrow" aria-hidden="true">↗</span>`;
+      card.setAttribute('aria-label', item.name + ', от ' + item.rate + ' ₽/м², ' + group.basis + '. Перейти к заявке');
+      card.onclick = () => choose(index);
+      return card;
+    }));
+    calculate();
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => activate(tab);
+    tab.onkeydown = event => {
+      const index = { ArrowRight:i+1, ArrowLeft:i-1, Home:0, End:tabs.length-1 }[event.key];
+      if (index === undefined) return;
+      event.preventDefault();
+      const next = tabs[(index + tabs.length) % tabs.length];
+      next.focus();
+      activate(next);
+    };
+  });
+  one('#budget-request').onclick = () => choose(type.selectedIndex);
+  type.addEventListener('change', calculate);
+  area.addEventListener('input', calculate);
+  activate(tabs[0]);
+  one('#prices').hidden = false;
+}
+if (one('#prices') && quiz) initPrices();
