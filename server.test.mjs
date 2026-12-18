@@ -155,7 +155,6 @@ test('Портфолио — три карточки и отдельный ке�
       assert.equal((html.match(/id="school"/g)||[]).length, 1);
       const school = html.split('id="school"')[1].split('</div>')[0];
       assert.equal((school.match(/data-caption=/g)||[]).length, counts.school);
-      assert.equal((html.match(/class="document" href="images\/docs\//g)||[]).length, 3);
       assert.match(html,/id="budget-request" data-request=/);
     }
     assert.deepEqual(new Set(cards.map(m=>m[1])),new Set(ids));

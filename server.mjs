@@ -197,7 +197,7 @@ const server = createServer(async (req, res) => {
     res.end();
   });
   const resource = path === '/' ? '/index.html' : path;
-  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/docs\/(?:letter-[12]|permit)\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
+  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
   if (req.method !== 'GET' || !allowed.test(resource)) {
     res.writeHead(404, { 'Content-Type': types['.html'] });
     const missing = await readFile(new URL('./404.html',import.meta.url),'utf8');

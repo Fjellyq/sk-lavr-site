@@ -6,6 +6,3 @@
 /images/*/*.mp4
 dist-*/
 /lavr-config.php
-!images/docs/letter-1.jpg
-!images/docs/letter-2.jpg
-!images/docs/permit.jpg
