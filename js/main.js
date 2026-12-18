@@ -638,12 +638,16 @@ function initPrices() {
     one('#meters').textContent = area.value + ' м²';
     area.setAttribute('aria-valuetext', area.value + ' м²');
     one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
-    all('.price-card', cards).forEach((card, i) => card.classList.toggle('selected', i === type.selectedIndex));
   }
-  function choose(index) {
-    if (sending) return;
+  function selectWork(index) {
     type.selectedIndex = index;
+    one('#chosen-work').textContent = group.items[index].name;
+    all('.price-card', cards).forEach((card, i) => card.setAttribute('aria-pressed', String(i === index)));
     calculate();
+  }
+  function discussWork() {
+    if (sending) return;
+    const index = type.selectedIndex;
     objects[group.direction].checked = true;
     const field = quiz.elements.size;
     if (!field.value.trim() || field.value === suggested) {
@@ -671,15 +675,14 @@ function initPrices() {
       card.className = 'price-card';
       card.innerHTML = `<span><strong>${item.name}</strong><small>${item.detail}</small></span>
         <span class="rate">от ${format(item.rate)} ₽/м²<small>${group.basis}</small></span>
-        <span class="price-arrow" aria-hidden="true">↗</span>`;
-      card.setAttribute('aria-label', item.name + ', от ' + item.rate + ' ₽/м², ' + group.basis + '. Перейти к заявке');
-      card.onclick = () => choose(index);
+        <svg class="price-arrow" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M7 5h12v12"/></svg>`;
+      card.onclick = () => selectWork(index);
       return card;
     }));
-    calculate();
+    selectWork(0);
   }
   tabs.forEach((tab, i) => {
-    tab.onclick = () => activate(tab);
+    tab.onclick = () => { if (tab.getAttribute('aria-selected') !== 'true') activate(tab); };
     tab.onkeydown = event => {
       const index = { ArrowRight:i+1, ArrowLeft:i-1, Home:0, End:tabs.length-1 }[event.key];
       if (index === undefined) return;
@@ -689,8 +692,8 @@ function initPrices() {
       activate(next);
     };
   });
-  one('#budget-request').onclick = () => choose(type.selectedIndex);
-  type.addEventListener('change', calculate);
+  one('#budget-request').onclick = discussWork;
+  type.addEventListener('change', () => selectWork(type.selectedIndex));
   area.addEventListener('input', calculate);
   activate(tabs[0]);
   one('#prices').hidden = false;
