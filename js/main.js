@@ -1,5 +1,8 @@
-// Единый POST на том же домене. Секреты и доставка уведомлений — только на сервере.
-const API_ENDPOINT = 'send.php';
+// Для GitHub Pages задать полный HTTPS URL только после проверки закрытого приёмника.
+const PAGES_ENDPOINT = '';
+const API_ENDPOINT = location.hostname.endsWith('.github.io') ? PAGES_ENDPOINT : 'send.php';
+const manual = !API_ENDPOINT || location.protocol === 'file:';
+const compose = 'Подготовить сообщение';
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
 const RATE_KEY = 'lavr.lead.nextAllowed';
 const INTERVAL_MS = 30000;
@@ -73,13 +76,12 @@ for (const button of [menu, quick]) {
     }
   });
 }
+const pageLink = one('#nav [aria-current]');
 function highlightNav() {
-  const onContacts = location.hash === '#contacts';
-  const active = one('#nav [aria-current]');
-  if (one('#contacts') && active) {
-    active.removeAttribute('aria-current');
-    one(onContacts ? '#nav > a:last-of-type' : '#nav a[href="tenders.html"]').setAttribute('aria-current', 'page');
-  }
+  const contacts = one('#nav a[href="#contacts"]');
+  if (!contacts) return;
+  one('#nav [aria-current]')?.removeAttribute('aria-current');
+  (location.hash === '#contacts' ? contacts : pageLink)?.setAttribute('aria-current','page');
 }
 highlightNav();
 window.addEventListener('hashchange', highlightNav);
@@ -263,6 +265,12 @@ const localTime = new Intl.DateTimeFormat('sv-SE', {
   timeZone:'Europe/Kaliningrad', year:'numeric', month:'2-digit', day:'2-digit',
   hour:'2-digit', minute:'2-digit', hourCycle:'h23'
 });
+if (manual) {
+  for (const button of all('[data-compose]')) button.textContent = compose;
+  for (const button of all('[data-request="Смета"]')) {
+    button.textContent = 'Обсудить смету';
+  }
+}
 for (const button of all('[data-request]')) {
   button.addEventListener('click', () => {
     if (sending) return;
@@ -278,19 +286,32 @@ for (const button of all('[data-request]')) {
     for (const input of all('input', visitFields)) input.required = visit;
     dialogForm.elements.visitDate.min = localTime.format().slice(0, 10);
     setVisitFields(visit);
-    file.required = estimate;
-    file.disabled = !estimate;
-    one('#attachment').hidden = !estimate;
+    file.required = estimate && !manual;
+    file.disabled = !file.required;
+    one('#attachment').hidden = file.disabled;
     const [title, info] = visit
       ? ['Вызвать инженера на объект', 'Бесплатный выезд по Калининграду. За городом условия согласуем заранее. Укажите время по Калининграду.']
       : estimate ? ['Отправить смету', '']
       : callback ? ['Заказать звонок', '']
       : button.id === 'budget-request' ? ['Обсудить расчёт', topic.replace('Расчёт — ', '')]
       : ['Обсудить работы', topic];
-    one('#request-title').textContent = title;
+    one('#request-title').textContent = manual && (callback || estimate) ? compose :
+      topic === 'Ремонт квартиры под ключ' ? 'Получить расчёт ремонта' : title;
+    const direct = one('.direct', request);
+    direct.hidden = !manual && !document.body.classList.contains('apartment');
+    for (const link of all('a[href^="https:"]',direct)) {
+      const target = new URL(link.href);
+      const subject = callback ? 'Хочу обсудить работы.' : 'Меня интересует: ' + topic + '.';
+      target.searchParams.set('text','Здравствуйте! Пишу с сайта СК Лавр. ' + subject);
+      link.href = target.href;
+    }
     one('#request-info').textContent = info;
     one('#request-info').hidden = !info;
-    one('[type=submit]', dialogForm).firstChild.textContent = visit ? 'Согласовать выезд ' : 'Отправить заявку ';
+    if (manual && estimate) {
+      one('#request-info').hidden = false;
+      one('#request-info').textContent = 'Прикрепите смету сами в чате или письме. Сайт не загружает файл.';
+    }
+    one('[type=submit]', dialogForm).firstChild.textContent = manual ? compose + ' ' : visit ? 'Согласовать выезд ' : 'Отправить заявку ';
     request.showModal();
     request.scrollTop = 0;
   });
@@ -325,7 +346,7 @@ const volumeHints = [
 function showStep(number) {
   if (number === 2) {
     const choice = all('[name=object]', quiz).findIndex(el => el.checked);
-    quiz.elements.size.placeholder = volumeHints[choice] || 'Площадь или описание работ';
+    quiz.elements.size.placeholder = (document.body.classList.contains('apartment') ? volumeHints[1] : volumeHints[choice]) || 'Площадь или описание работ';
   }
   step = number;
   steps.forEach((item, index) => { item.hidden = index !== step; });
@@ -415,9 +436,7 @@ function syncSubmit(form) {
   one('[type=submit]', form).disabled = sending || !consent.checked;
 }
 
-// Для GitHub Pages не отправляем данные на отсутствующий API в корне домена.
-const staticHosting = !API_ENDPOINT || location.protocol === 'file:' ||
-  location.hostname.endsWith('.github.io');
+// Даём открыть ранее созданный черновик до его истечения. Новые сообщения остаются в памяти окна.
 const DRAFT_KEY = 'lavr.lead.draft';
 const DRAFT_TTL = 24 * 60 * 60 * 1000;
 const draftButton = one('.open-draft');
@@ -446,26 +465,17 @@ function refreshDraft() {
     return saved;
   } catch { /* Хранилище может быть заблокировано. */ }
 }
-function saveDraft(data) {
+function prepareMessage(data) {
   const text = Object.entries(labels).filter(([key]) => data.has(key))
     .map(([key, label]) => label + ': ' + data.get(key)).join('\n');
-  const draft = { text, hasAttachment:data.has('document'), consentVersion:data.get('consent_version'),
-    consent:true, createdAt:Date.now(), expiresAt:Date.now() + DRAFT_TTL };
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    refreshDraft();
-    return draft;
-  } catch {
-    return { ...draft, temporary:true };
-  }
+  return { text, hasAttachment:data.get('topic') === 'Смета', temporary:true };
 }
 function showReceipt(draft, visit = false) {
   delivery.hidden = !draft;
-  one('#success-title').textContent = draft ? (draft.temporary ? 'Заявка подготовлена' : 'Заявка сохранена') : 'Заявка принята!';
+  one('.done', success).hidden = !!draft;
+  one('#success-title').textContent = draft ? 'Сообщение не отправлено' : 'Заявка принята!';
   if (draft) {
-    info.textContent = draft.temporary
-      ? 'Текст доступен только в этом окне. Чтобы мы получили заявку, отправьте её по почте или в чате.'
-      : 'Заявка сохранена на устройстве. Чтобы мы её получили, отправьте подготовленное сообщение. После отправки мы свяжемся с вами в ближайшее время.';
+    info.textContent = 'Выберите почту или мессенджер и нажмите «Отправить» в приложении. Если текст не появился, скопируйте его ниже.';
     one('.attachment-note', delivery).hidden = !draft.hasAttachment;
     one('pre', delivery).textContent = draft.text;
     one('details', delivery).open = false;
@@ -510,54 +520,71 @@ for (const link of all('[data-send]', delivery)) {
 success.addEventListener('close', () => { one('pre', delivery).textContent = ''; });
 
 async function submitToServer(data) {
-  if (staticHosting) return null;
+
   try {
     const response = await fetch(API_ENDPOINT, {
-      method:'POST', body:data, mode:'same-origin', redirect:'error', cache:'no-store',
+      method:'POST', body:data, mode:'cors', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', cache:'no-store',
       signal:AbortSignal.timeout(data.has('document') ? 90000 : 25000)
     });
     if (response.status >= 500 || [404,405,408,410].includes(response.status)) return null;
-    if (response.ok && (await response.json()).ok !== true) return null;
+    if (response.ok && (response.status !== 200 || (await response.json()).ok !== true)) return null;
     return response;
   } catch {
     return null;
   }
 }
 
-async function sendLead(form, data) {
+function failed(form, reason) {
   const error = one('.error', form);
+  error.textContent = 'Заявка не отправлена. ' + reason + ' Повторите отправку, ';
+  const call = document.createElement('a');
+  call.href = 'tel:+79052437343';
+  call.textContent = 'позвоните';
+  const chat = one('.direct a[href^="https://t.me/"]').cloneNode(true);
+  chat.textContent = 'напишите в Telegram';
+  error.append(call, ' или ', chat, '.');
+}
+
+async function sendLead(form, data) {
+  if (manual) {
+    // Не закрываем исходное окно и не очищаем поля, пока посетитель готовит текст.
+    showReceipt(prepareMessage(data));
+    return;
+  }
   const wait = waitSeconds();
   if (wait > 0) {
-    error.textContent = 'Следующую заявку можно оформить через ' + wait + ' сек.';
+    failed(form,'Подождите ' + wait + ' сек.');
     return;
   }
   const response = await submitToServer(data);
-  if (response && !response.ok) {
+  if (!response) return failed(form,'Сервер не подтвердил приём.');
+  if (!response.ok) {
     if (response.status === 429) {
       const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 30);
       rememberLimit(Date.now() + seconds * 1000);
-      error.textContent = 'Слишком частые заявки. Повторите через ' + seconds + ' сек.';
+      failed(form,'Подождите ' + seconds + ' сек.');
     } else if (response.status === 413 || response.status === 415) {
-      error.textContent = response.status === 413 ? 'Уменьшите размер файла до 15 МБ.'
-        : 'Содержимое файла не соответствует формату. Загрузите исходный документ XLSX, XLS, PDF, DOC или DOCX.';
+      failed(form, response.status === 413 ? 'Уменьшите размер файла до 15 МБ.'
+        : 'Содержимое файла не соответствует формату. Загрузите исходный документ XLSX, XLS, PDF, DOC или DOCX.');
     } else {
-      error.textContent = 'Проверьте поля и согласие. Если страница давно открыта, обновите её.';
+      failed(form, 'Проверьте поля и согласие.');
     }
     return;
   }
-  const draft = response ? null : saveDraft(data);
+
   rememberLimit(Date.now() + INTERVAL_MS);
   form.reset();
   if (form === quiz) showStep(0);
   else request.close();
-  showReceipt(draft, data.get('topic') === 'Вызов инженера');
+  showReceipt(null, data.get('topic') === 'Вызов инженера');
 }
 
 for (const form of all('form')) {
-  if (staticHosting) {
-    one('.draft-note', form).textContent = 'Сохраним заявку на 24 часа в браузере. Для передачи нам отправьте её по почте или в мессенджере.';
-  }
   const submit = one('[type=submit]', form);
+  if (manual) {
+    submit.firstChild.textContent = compose + ' ';
+    one('.draft-note', form).textContent = 'Сайт подготовит текст. Отправьте его самостоятельно в чате или по почте.';
+  }
   const back = one('.back', form);
   const file = form.elements.estimate;
   file?.addEventListener('change', () => checkAttachment(file));
@@ -591,7 +618,7 @@ for (const form of all('form')) {
     const original = submit.innerHTML;
     sending = true;
     syncSubmit(form);
-    submit.textContent = 'Отправляем…';
+    submit.textContent = manual ? 'Готовим текст…' : 'Отправляем…';
     if (back) back.disabled = true;
     try {
       // Одна активная отправка на все вкладки сайта, включая момент ожидания ответа.
@@ -601,7 +628,7 @@ for (const form of all('form')) {
         await sendLead(form, data);
       }
     } catch {
-      one('.error', form).textContent = 'Не удалось отправить заявку. Попробуйте ещё раз или позвоните по номеру +7 (905) 243-73-43.';
+      failed(form,'Сервер не подтвердил приём.');
     } finally {
       sending = false;
       submit.innerHTML = original;
@@ -647,7 +674,7 @@ function initPrices() {
   let suggested = '';
   function calculate() {
     const item = group.items[type.selectedIndex];
-    one('#budget-request').dataset.request = 'Расчёт — ' + item.name + ', ' + area.value + ' м²';
+    one('#budget-request').dataset.request = 'Расчёт — ' + (tabs.length ? '' : 'Квартира, ') + item.name + ', ' + area.value + ' м²';
     one('#meters').textContent = area.value + ' м²';
     area.setAttribute('aria-valuetext', area.value + ' м²');
     one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
@@ -661,14 +688,14 @@ function initPrices() {
   function startDetailedQuiz() {
     if (sending) return;
     const index = type.selectedIndex;
-    objects[group.direction].checked = true;
+    objects[tabs.length ? group.direction : index].checked = true;
     const field = quiz.elements.size;
     if (!field.value.trim() || field.value === suggested) {
       suggested = group.items[index].name + ', ' + area.value + ' м²';
       field.value = suggested;
     }
     showStep(0);
-    objects[group.direction].focus({ preventScroll:true });
+    objects[tabs.length ? group.direction : index].focus({ preventScroll:true });
     (mobile.matches ? quiz : one('#quiz')).scrollIntoView({ block:'start' });
   }
   quiz.addEventListener('change', event => {
@@ -679,8 +706,8 @@ function initPrices() {
       button.setAttribute('aria-selected', String(button === tab));
       button.tabIndex = button === tab ? 0 : -1;
     });
-    one('#price-panel').setAttribute('aria-labelledby', tab.id);
-    group = PRICE_GROUPS[tab.id];
+    if (tab) one('#price-panel').setAttribute('aria-labelledby', tab.id);
+    group = PRICE_GROUPS[tab?.id ?? 'repairs'];
     type.replaceChildren(...group.items.map(item => new Option(item.name)));
     cards.replaceChildren(...group.items.map((item, index) => {
       const card = document.createElement('button');
@@ -692,7 +719,7 @@ function initPrices() {
       card.onclick = () => selectWork(index);
       return card;
     }));
-    selectWork(0);
+    selectWork(tab ? 0 : 1);
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => { if (tab.getAttribute('aria-selected') !== 'true') activate(tab); };

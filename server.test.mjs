@@ -17,6 +17,7 @@ test('Приём заявок', async t => {
     assert.deepEqual(args, ['-i', 'ooo.lavr.39@gmail.com']);
     return { stdin: { on() {}, end(body) { emails.push(body); } } };
   });
+  delete process.env.FRONTEND_ORIGIN;
   process.env.LEADS_DIR = dir;
   process.env.PORT = '0';
   process.env.TELEGRAM_BOT_TOKEN = 'test';
@@ -42,10 +43,18 @@ test('Приём заявок', async t => {
     return request(base+'/send.php', { method:'POST', headers, body });
   }
 
-  for (const file of ['index','projects','services','tenders','privacy','consent','404']) {
+  for (const file of ['index','remont-kvartir','projects','services','tenders','privacy','consent','404']) {
     const page = await request(base+'/'+file+'.html');
     assert.equal(page.status,200);
     const html = await page.text();
+    assert.ok(html.includes('href="remont-kvartir.html"'));
+    assert.ok(!html.includes('href="tenders.html#contacts"'));
+    if (file === 'remont-kvartir') {
+      assert.ok(html.includes('rel="canonical" href="https://fjellyq.github.io/sk-lavr-site/remont-kvartir.html"'));
+      assert.ok(!html.includes('noindex'));
+      assert.ok(html.includes('Получить расчёт ремонта'));
+      assert.ok(html.includes('id="contacts"'));
+    }
     assert.match(html,/<footer[\s\S]*href="privacy.html"[\s\S]*<\/footer>/);
     assert.match(html,/<footer[\s\S]*?href="mailto:ooo\.lavr\.39@gmail\.com"[\s\S]*?<\/footer>/);
     if (['projects','index'].includes(file)) {
@@ -183,4 +192,42 @@ test('Портфолио — три карточки и отдельный ке�
       assert.doesNotMatch(html,/Советском проспекте|data-category="premises"/);
     }
   }
+});
+
+test('GitHub Pages — доступ только с указанного origin, запись и отказ хранилища', async t => {
+  const dir = await mkdtemp(join(tmpdir(),'lavr-cors-'));
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  const origin = 'https://fjellyq.github.io';
+  for (const key of ['TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID','SENDMAIL_PATH']) delete process.env[key];
+  Object.assign(process.env,{LEADS_DIR:dir,PORT:'0',FRONTEND_ORIGIN:origin});
+  const {default:server} = await import('./server.mjs?pages');
+  if (!server.listening) await once(server,'listening');
+  t.after(()=>server.close());
+  const url = 'http://127.0.0.1:'+server.address().port+'/api/send-lead';
+  const headers = {Origin:origin,'sec-fetch-site':'cross-site'};
+  const options = await fetch(url,{method:'OPTIONS',headers});
+  assert.equal(options.status,204);
+  assert.equal(options.headers.get('access-control-allow-origin'),origin);
+  function post(phone,from) {
+    const body = new FormData();
+    for (const [key,value] of Object.entries({topic:'ТЕСТ — ремонт квартиры',phone,method:'Звонок',
+      consent:'1',consent_version:'2026-12-17',website_url:''})) body.set(key,value);
+    return fetch(url,{method:'POST',headers:from ? {...headers,Origin:from} : {},body});
+  }
+  for (const from of [null,'https://fjellyq.github.io.example.com','null']) {
+    const denied=await post('+79990000001',from);
+    assert.equal(denied.status,403);
+    assert.equal(denied.headers.get('access-control-allow-origin'),null);
+  }
+  assert.deepEqual(await readdir(dir),[]);
+  const ok=await post('+79990000001',origin);
+  assert.equal(ok.headers.get('access-control-allow-origin'),origin);
+  assert.deepEqual(await ok.json(),{ok:true});
+  const [id]=await readdir(dir);
+  assert.equal(JSON.parse(await readFile(join(dir,id,'lead.json'))).topic,'ТЕСТ — ремонт квартиры');
+  await rm(dir,{recursive:true});
+  const failure=await post('+79990000002',origin);
+  assert.equal(failure.status,503);
+  assert.equal(failure.headers.get('access-control-allow-origin'),origin);
+  assert.deepEqual(await failure.json(),{ok:false});
 });

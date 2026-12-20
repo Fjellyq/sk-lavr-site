@@ -829,3 +829,55 @@ footer .chat-links a {min-height:32px}
   .home .project {display:grid;grid-template-columns:41% minmax(0,1fr)}
   .home .cover {height:100%;aspect-ratio:auto}
 }
+
+/* Ремонт квартир и прямая связь */
+@media(min-width:1001px){
+  #nav {gap:clamp(12px,calc(4vw - 32px),26px);font-size:clamp(13px,1.13vw,15px);white-space:nowrap}
+}
+@media(min-width:1001px) and (max-width:1240px){
+  header .wrap {width:96%;gap:10px}
+  header .call>.chat-links {display:none}
+  header .call {column-gap:0}
+  header .brand small {white-space:nowrap}
+}
+.flat-hero .wrap {padding-bottom:clamp(42px,5vw,76px)}
+.flat-hero h1 {max-width:14em}
+.flat-hero .eyebrow,.apartment #quiz .eyebrow {color:#ffb678}
+.flat-hero p {max-width:34em}
+.flat-links,.direct {display:flex;gap:clamp(12px,2vw,26px);align-items:center;flex-wrap:wrap}
+.flat-links {margin-top:14px}
+.flat-links a,.error a {text-decoration:underline;text-underline-offset:4px}
+.flat-links a {padding-block:10px;font-weight:550;font-size:15px;color:white}
+.flat-links a:hover {color:#ffc18c}
+.scope-note,.experience>p {line-height:1.6;color:var(--text);margin-top:16px;max-width:780px}
+.scope-note {margin-bottom:24px}
+.experience {padding-block:clamp(36px,5vw,74px);border-top:1px solid var(--line)}
+.reach .wrap {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px}
+.reach h2 {margin-block:12px}
+.reach p {color:var(--text)}
+.reach .eyebrow,.reach .link {color:#994100}
+.reach-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:490px;width:100%;justify-self:end}
+.reach-actions a:first-child,.reach-actions button {grid-column:1/-1;justify-self:stretch;justify-content:center}
+.reach-actions a:first-child {font-size:20px}
+.reach-actions .soft {background:var(--pale);border-color:var(--line)}
+.reach-actions .soft:hover {color:var(--ink);border-color:var(--accent)}
+.reach-actions button {min-height:44px}
+.direct {margin-top:15px;gap:6px}
+.direct a {flex:1;background:var(--pale);padding:14px 2px;text-align:center;font-size:14px;font-weight:600;border-radius:9px}
+.direct a:first-child {background:var(--accent)}
+.direct a:hover {color:var(--ink);background:#ffc286}
+.error a {font-weight:650}
+@media(max-width:767px){
+  .flat-hero .wrap {padding-top:clamp(140px,40vw,220px);padding-bottom:22px}
+  .flat-hero .slides img {height:54%;object-position:78% center}
+  .flat-hero::after {background:linear-gradient(0deg,#15212e 46%,#15212eed 56%,#15212eb3 76%,transparent 97%)}
+  .flat-hero .buttons {grid-template-columns:1.8fr 1fr}
+  .flat-links {margin-top:6px;gap:4px 16px}
+  .flat-links a {font-size:clamp(12px,3.5vw,15px);padding-block:13px}
+  .reach .wrap {grid-template-columns:1fr;gap:12px}
+  .reach-actions {max-width:none}
+  .reach-actions .btn {padding-inline:6px}
+  .direct a {font-size:clamp(12px,3.4vw,14px)}
+  .actions:has(.finish:not([hidden])) {flex-wrap:wrap}
+  .finish .btn {white-space:normal}
+}

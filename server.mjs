@@ -6,6 +6,11 @@ import { extname, isAbsolute, join, relative } from 'node:path';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chat, PORT = 8080, LEADS_DIR } = process.env;
+// Для отдельного API задаётся только точный origin фронтенда, без пути и слеша.
+const frontend = process.env.FRONTEND_ORIGIN;
+if (frontend && (new URL(frontend).origin !== frontend || !frontend.startsWith('https://'))) {
+  throw Error('FRONTEND_ORIGIN должен быть HTTPS origin без пути');
+}
 const types = {
   '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript',
   '.txt':'text/plain; charset=utf-8', '.xml':'application/xml', '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.webp':'image/webp', '.woff2':'font/woff2'
@@ -135,8 +140,6 @@ async function receive(request, response) {
     response.writeHead(status, { 'Content-Type':'application/json', 'Cache-Control':'no-store' });
     response.end(JSON.stringify({ ok: status === 200 }));
   };
-  const site = request.headers['sec-fetch-site'];
-  if (site && site !== 'same-origin') return reply(403);
   const type = request.headers['content-type'] || '';
   if (!/^multipart\/form-data;/i.test(type)) return reply(415);
   if (Number(request.headers['content-length']) > maxBody) return reply(413);
@@ -192,12 +195,31 @@ const server = createServer(async (req, res) => {
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; frame-src https://yandex.ru");
   const path = req.url.split('?')[0];
-  if (req.method === 'POST' && ['/send.php','/api/send-lead'].includes(path)) return receive(req, res).catch(() => {
-    if (!res.headersSent) res.writeHead(500);
-    res.end();
-  });
+  if (['/send.php','/api/send-lead'].includes(path) && ['POST','OPTIONS'].includes(req.method)) {
+    const origin = req.headers.origin;
+    res.setHeader('Vary','Origin');
+    res.setHeader('Cache-Control','no-store');
+    // Проверяем и простой multipart POST, который браузер может отправить без OPTIONS.
+    const site = req.headers['sec-fetch-site'];
+    if (frontend ? origin !== frontend : (site && site !== 'same-origin') ||
+        (origin && !['https://' + req.headers.host, 'http://' + req.headers.host].includes(origin))) {
+      return res.writeHead(403, {'Content-Type':'application/json'}).end('{"ok":false}');
+    }
+    if (frontend) {
+      res.setHeader('Access-Control-Allow-Origin', frontend);
+      res.setHeader('Access-Control-Expose-Headers','Retry-After');
+    }
+    if (req.method === 'OPTIONS') {
+      return res.writeHead(204, {'Access-Control-Allow-Methods':'POST',
+        'Access-Control-Allow-Headers':'Content-Type'}).end();
+    }
+    return receive(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  }
   const resource = path === '/' ? '/index.html' : path;
-  const allowed = /^\/(?:(?:index|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
+  const allowed = /^\/(?:(?:index|remont-kvartir|projects|services|tenders|privacy|consent|404)\.html|robots\.txt|sitemap\.xml|css\/[a-z]+\.css|js\/main\.js|fonts\/[a-z-]+\.woff2|images\/[a-z]+\.(?:svg|webp)|images\/preview\.jpg|images\/(?:35lic|blagoustroystvo|fasad|gvardeysk)\/[a-z-]+\.webp|images\/(?:garden|lyceum|school)(?:-[234])?\.jpg)$/;
   if (req.method !== 'GET' || !allowed.test(resource)) {
     res.writeHead(404, { 'Content-Type': types['.html'] });
     const missing = await readFile(new URL('./404.html',import.meta.url),'utf8');
