@@ -7,7 +7,7 @@
   <meta name="description" content="Строительная компания СК Лавр берётся за строительство домов в Калининграде и области, ремонт квартир и помещений, капитальный ремонт зданий. Работаем по договору.">
   <link rel="icon" href="images/logo.svg?v=2">
   <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=13">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:site_name" content="СК Лавр">
@@ -18,7 +18,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":["LocalBusiness","GeneralContractor"],"name":"ООО «Строительная компания Лавр»","alternateName":"ООО «СК Лавр»","telephone":"+79052437343","taxID":"3906982256","identifier":{"@type":"PropertyValue","propertyID":"ОГРН","value":"1163926055754"},"address":{"@type":"PostalAddress","addressCountry":"RU","addressRegion":"Калининградская обл.","addressLocality":"Калининград","streetAddress":"ул. А. Суворова, д. 115Б","postalCode":"236028"},"areaServed":[{"@type":"City","name":"Калининград"},{"@type":"AdministrativeArea","name":"Калининградская область"}],"description":"Строительная компания СК Лавр берётся за строительство домов в Калининграде и области, ремонт квартир и помещений, капитальный ремонт зданий. Работаем по договору.","email":"ooo.lavr.39@gmail.com","image":"images/preview.jpg"}</script>
-  <script defer src="js/main.js?v=12"></script>
+  <script defer src="js/main.js?v=13"></script>
 </head>
 <body class="home">
 <header>
@@ -55,7 +55,7 @@
     <div class="wrap">
       <div class="eyebrow">Квартиры · Бизнес · Госконтракты</div>
       <h1>Строительство и ремонт любой сложности в Калининграде</h1>
-      <p>Ремонтируем квартиры под ключ и выполняем госконтракты. 10+ лет в капитальном ремонте. Строительство частных домов — новое направление.</p>
+      <p>Ремонтируем квартиры под ключ и выполняем госконтракты. 10+ лет в капитальном ремонте. Строительство частных домов по стандартам технадзора и СНиП с фиксированной сметой.</p>
       <div class="buttons">
         <a class="btn" href="tel:+79052437343">Позвонить</a>
         <a class="btn outline" href="remont-kvartir.html">Ремонт квартир</a>
@@ -142,6 +142,7 @@
         <button type="button" role="tab" id="exterior" aria-controls="price-panel">Кровля и фасады</button>
         <button type="button" role="tab" id="grounds" aria-controls="price-panel">Благоустройство</button>
       </div>
+      <p class="price-preview"></p>
       <div id="price-panel" role="tabpanel">
         <div class="price-cards"></div>
         <div class="budget">
@@ -151,13 +152,13 @@
           <label for="area">Площадь <output id="meters" for="area"></output></label>
           <input id="area" type="range" min="20" max="500" value="100">
           <div class="limits" aria-hidden="true"><span>20 м²</span><span>500 м²</span></div>
-          <div class="total">Ориентир бюджета <output id="budget-total" for="area work-type"></output></div>
+          <div class="total">Ориентир бюджета <output id="budget-total" aria-live="polite" aria-atomic="true" for="area work-type"></output></div>
           <button type="button" id="budget-request" data-request="Расчёт стоимости" class="btn">Обсудить расчёт <svg class="price-arrow" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M7 19h12V7"/></svg></button>
           <button type="button" id="budget-quiz">Заполнить подробную заявку</button>
         </div>
       </div>
-      <p class="price-note">Указаны базовые ориентиры для частных и коммерческих объектов. Для госконтрактов (44-ФЗ / 223-ФЗ) расчёт ведётся строго по сметным нормативам. Точную стоимость фиксируем в договоре после бесплатного выезда инженера.</p>
-      <p class="price-note">Выезд бесплатный по Калининграду. Условия выезда по области согласуем заранее.</p>
+      <p class="price-note">Указаны базовые ориентиры для частных и коммерческих объектов. Для госконтрактов (44-ФЗ / 223-ФЗ) расчёт ведётся строго по сметным нормативам. Точную стоимость фиксируем в договоре после осмотра объекта.</p>
+      <p class="price-note">Бесплатный выезд инженера по Калининграду и в радиусе 30 км (Гурьевск, Зеленоградск, Светлогорск, Балтийск). По области — по договорённости.</p>
     </div>
   </section>
   <section class="section dark" id="quiz">
@@ -165,7 +166,7 @@
       <div><span class="eyebrow">Заявка на консультацию</span>
         <h2>Расскажите о вашем объекте</h2>
         <p>Берём заказы любого объёма, без минимальной суммы. Уточним детали по телефону или на встрече и только после этого обсудим стоимость.</p>
-        <button class="link" data-request="Смета"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H5a1 1 0 00-1 1v18a1 1 0 001 1h14a1 1 0 001-1V8l-6-6v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>Уже есть смета? Отправить файл</button>
+        <button class="link" data-request="Смета"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H5a1 1 0 00-1 1v18a1 1 0 001 1h14a1 1 0 001-1V8l-6-6v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>Обсудить готовую смету</button>
       </div>
       <form method="post" action="send.php" enctype="multipart/form-data" class="quiz" data-topic="Обсуждение проекта" novalidate>
         <div class="meter" aria-live="polite">Шаг <span>1</span> из 4</div>
@@ -203,7 +204,7 @@
           <input type="text" name="website_url" class="form-trap" hidden tabindex="-1" autocomplete="off" aria-hidden="true">
           <input type="hidden" name="consent_version" value="2026-12-17">
           <div class="consent">
-            <small class="draft-note">Заявка поступит в СК Лавр после подтверждения сервера.</small>
+            <small class="draft-note">Перезвоним или напишем в мессенджер в течение 15 минут в рабочее время.</small>
             <label><input type="checkbox" name="consent" required>
               <span>Даю ООО «СК Лавр» <a href="consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> для ответа на мою заявку.</span>
             </label>
@@ -265,7 +266,11 @@
           <div class="project-body">
             <div class="project-tags"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>г. Калининград</span><span>Ремонт крыльца</span></div>
             <h3 id="lyceum-title">Лицей № 35</h3>
-            <p>Обновили вход в лицей. Облицевали ступени плиткой и установили перила.</p>
+            <dl class="work-summary">
+              <div><dt>Работы</dt><dd>Ремонт входной группы</dd></div>
+              <div><dt>Этапы</dt><dd>Демонтаж, армирование и бетонирование ступеней</dd></div>
+              <div><dt>Итог</dt><dd>Облицовка плиткой и монтаж перил</dd></div>
+            </dl>
             <div class="project-actions">
               <button type="button" class="link" data-request="Ремонт крыльца">Обсудить похожий объект<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
               <a href="projects.html#lyceum" aria-label="Подробнее — Лицей № 35">Подробнее</a>
@@ -284,7 +289,11 @@
           <div class="project-body">
             <div class="project-tags"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>г. Калининград</span><span>Благоустройство</span></div>
             <h3 id="garden-title">Детский сад № 135</h3>
-            <p>Выровняли двор, установили бордюры и уложили тротуарную плитку.</p>
+            <dl class="work-summary">
+              <div><dt>Работы</dt><dd>Мощение двора детского сада</dd></div>
+              <div><dt>Этапы</dt><dd>Подготовка основания и установка бордюров</dd></div>
+              <div><dt>Итог</dt><dd>Дорожки из тротуарной плитки</dd></div>
+            </dl>
             <div class="project-actions">
               <button type="button" class="link" data-request="Благоустройство территории">Обсудить похожий объект<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
               <a href="projects.html#garden" aria-label="Подробнее — Детский сад № 135">Подробнее</a>
@@ -302,7 +311,11 @@
           <div class="project-body">
             <div class="project-tags"><span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>Калининградская область</span><span>Фасады</span></div>
             <h3 id="facade-title">Фасадные работы</h3>
-            <p>Выполнили работы на кирпичном фасаде со стороны внутреннего двора.</p>
+            <dl class="work-summary">
+              <div><dt>Работы</dt><dd>Высотные работы на кирпичном фасаде</dd></div>
+              <div><dt>Этапы</dt><dd>Установка подъёмника и работы на высоте</dd></div>
+              <div><dt>Участок</dt><dd>Со стороны внутреннего двора</dd></div>
+            </dl>
             <div class="project-actions">
               <button type="button" class="link" data-request="Фасадные работы">Обсудить похожий объект<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
               <a href="projects.html#facade" aria-label="Подробнее — Фасадные работы">Подробнее</a>
@@ -321,7 +334,7 @@
         <div class="flagship-pair" id="school" data-viewer-group data-title="Школа № 1 · г. Гвардейск">
           <a href="images/gvardeysk/hall-before.webp" data-caption="До отделки · Коридор школы" aria-label="Открыть галерею школы — До отделки" aria-haspopup="dialog"><figure><img src="images/gvardeysk/hall-before.webp" width="960" height="1280" alt="Арки коридора школы № 1 в Гвардейске до отделки" loading="lazy"><figcaption>До отделки</figcaption></figure></a>
           <a href="images/gvardeysk/hall-after.webp" data-caption="После отделки · Коридор школы" aria-label="Открыть галерею школы — После отделки" aria-haspopup="dialog"><figure><img src="images/gvardeysk/hall-after.webp" width="960" height="1280" alt="Тот же коридор с готовой отделкой и освещением" loading="lazy"><figcaption>После отделки</figcaption></figure></a>
-          <a hidden href="images/gvardeysk/classroom.webp" data-caption="После ремонта · Учебный класс">Учебный класс</a>
+          <a class="classroom" href="images/gvardeysk/classroom.webp" data-caption="После ремонта · Учебный класс" aria-haspopup="dialog">Учебный класс</a>
         </div>
       </section>
     </div>
@@ -340,7 +353,7 @@
           <span class="step-number" aria-hidden="true">02</span>
           <strong>В течение 24 часов</strong>
           <h3>Выезд инженера</h3>
-          <p>По Калининграду инженер выезжает бесплатно. Для выезда по области заранее согласуем условия.</p>
+          <p>Инженер осмотрит объект, выполнит замеры и уточнит объём работ.</p>
         </li>
         <li>
           <span class="step-number" aria-hidden="true">03</span>
@@ -361,7 +374,7 @@
           <p>Проверяем результат вместе с вами. Передаём акты и исполнительную документацию.</p>
         </li>
       </ol>
-      <div class="visit-row"><button class="visit" data-request="Вызов инженера"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-2a9 9 0 0 1 6-8.5M21 16v-2a9 9 0 0 0-6-8.5M10 12 9 4h6l-1 8"/><rect x="2" y="16" width="20" height="4" rx="1.5"/></svg><span>Вызвать инженера на объект</span></button><span>Бесплатный выезд по Калининграду</span></div>
+      <div class="visit-row"><button class="visit" data-request="Вызов инженера"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-2a9 9 0 0 1 6-8.5M21 16v-2a9 9 0 0 0-6-8.5M10 12 9 4h6l-1 8"/><rect x="2" y="16" width="20" height="4" rx="1.5"/></svg><span>Вызвать инженера на объект</span></button><span>Бесплатно по Калининграду и в радиусе 30 км</span></div>
     </div>
   </section>
   <section class="section light faq" id="faq" aria-labelledby="faq-title">
@@ -388,7 +401,7 @@
         </details>
         <details name="faq">
           <summary>Сколько стоит выезд специалиста на осмотр объекта?</summary>
-          <p>По Калининграду выезд инженера бесплатный. Если объект находится за городом, сообщите адрес. Условия выезда обсудим заранее.</p>
+          <p>Бесплатный выезд инженера по Калининграду и в радиусе 30 км (Гурьевск, Зеленоградск, Светлогорск, Балтийск). По области — по договорённости.</p>
         </details>
       </div>
     </div>
@@ -397,7 +410,7 @@
     <div class="wrap row">
       <div><span class="eyebrow">Генподрядчикам и тендерным отделам</span>
         <h2>Обсудим вашу смету</h2>
-        <p>Пришлите смету или ведомость объёмов работ в формате XLSX, XLS, PDF, DOC или DOCX до 15 МБ.</p>
+        <p>Отправьте смету или ведомость объёмов работ в Telegram или по электронной почте.</p>
         <button type="button" class="copy-email" aria-label="Скопировать email ooo.lavr.39@gmail.com">ooo.lavr.39@gmail.com<svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg></button>
       </div>
       <button class="btn outline" data-request="Смета"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H5a1 1 0 00-1 1v18a1 1 0 001 1h14a1 1 0 001-1V8l-6-6v6h6M12 18v-7m-3 3 3-3 3 3"/></svg>Отправить смету</button>
@@ -422,6 +435,7 @@
 <footer>
   <div class="wrap">
     <div class="row"><a href="index.html" class="brand" title="На главную"><img src="images/logo.svg?v=2" width="58" height="50" alt="" loading="lazy"><span>ЛАВР <small>Строительная компания</small></span></a><nav aria-label="Меню в подвале"><a href="index.html">Главная</a>
+        <a href="remont-kvartir.html">Ремонт квартир</a>
         <a href="services.html">Услуги</a>
         <a href="projects.html">Объекты</a>
         <a href="tenders.html">Генподрядчикам</a>
@@ -459,9 +473,15 @@
     <a href="https://wa.me/79052437343?text=%D0%97%D0%B4%D1%80%D0%B0%D0%B2%D1%81%D1%82%D0%B2%D1%83%D0%B9%D1%82%D0%B5!%20%D0%9F%D0%B8%D1%88%D1%83%20%D1%81%20%D1%81%D0%B0%D0%B9%D1%82%D0%B0%20%D0%A1%D0%9A%20%D0%9B%D0%B0%D0%B2%D1%80%2C%20%D1%85%D0%BE%D1%87%D1%83%20%D0%BF%D1%80%D0%BE%D0%BA%D0%BE%D0%BD%D1%81%D1%83%D0%BB%D1%8C%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%D1%81%D1%8F%20%D0%BF%D0%BE%20%D0%BE%D0%B1%D1%8A%D0%B5%D0%BA%D1%82%D1%83" target="_blank" rel="noopener noreferrer">WhatsApp</a>
   </div>
   <form method="post" action="send.php" enctype="multipart/form-data">
+    <div id="estimate-options" hidden>
+      <a href="mailto:ooo.lavr.39@gmail.com?subject=%D0%A1%D0%BC%D0%B5%D1%82%D0%B0" class="email">ooo.lavr.39@gmail.com</a>
+      <label class="field">Комментарий к смете (необязательно)
+        <textarea name="comment" rows="2" maxlength="300" disabled placeholder="Например, нужно проверить объёмы работ"></textarea>
+      </label>
+    </div>
     <label class="field" id="attachment" hidden>Документ для расчёта
       <input type="file" name="estimate" accept=".xlsx,.xls,.pdf,.doc,.docx" aria-describedby="file-info file-error">
-      <small id="file-info">Прикрепите смету, ТЗ или проект (XLSX, PDF, DOCX до 15 МБ). Гарантируем конфиденциальность.</small>
+      <small id="file-info">Форматы документов — XLSX, XLS, PDF, DOC, DOCX.</small>
       <span class="file-error" id="file-error" role="alert"></span>
     </label>
     <label class="field">Ваш телефон<input name="phone" type="tel" autocomplete="tel" required maxlength="24" placeholder="+7 (___) ___-__-__"></label>
@@ -485,7 +505,7 @@
     <input type="text" name="website_url" class="form-trap" hidden tabindex="-1" autocomplete="off" aria-hidden="true">
     <input type="hidden" name="consent_version" value="2026-12-17">
     <div class="consent">
-      <small class="draft-note">Заявка поступит в СК Лавр после подтверждения сервера.</small>
+      <small class="draft-note">Перезвоним или напишем в мессенджер в течение 15 минут в рабочее время.</small>
       <label><input type="checkbox" name="consent" required>
         <span>Даю ООО «СК Лавр» <a href="consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> для ответа на мою заявку.</span>
       </label>
@@ -500,7 +520,6 @@
   <h2 id="success-title"></h2>
   <p id="success-info"></p>
   <div class="delivery" hidden>
-    <p class="attachment-note" hidden>Прикрепите файл сметы вручную в письме или чате.</p>
     <div class="delivery-links">
       <a class="btn" data-send="email" href="mailto:ooo.lavr.39@gmail.com">Открыть почту</a>
       <a data-send="tg" href="https://t.me/+79052437343" target="_blank" rel="noopener noreferrer">Telegram</a>

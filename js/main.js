@@ -114,7 +114,7 @@ if (viewer) {
     const frame = frames[current];
     const large = new Image();
     large.alt = one('h2', viewer).textContent + ' — ' + frame.dataset.caption;
-    large.loading = 'lazy';
+    large.decoding = 'async';
     large.onerror = () => {
       if (!large.isConnected) return;
       large.hidden = true;
@@ -138,6 +138,9 @@ if (viewer) {
       viewer.showModal();
     });
   }
+  figure.addEventListener('click', event => {
+    if (event.target === figure) viewer.close();
+  });
   previous.onclick = () => showPhoto(current - 1);
   next.onclick = () => showPhoto(current + 1);
   viewer.addEventListener('keydown', event => {
@@ -282,6 +285,8 @@ for (const button of all('[data-request]')) {
     dialogForm.reset();
     clearErrors(dialogForm);
     dialogForm.dataset.topic = topic;
+    one('#estimate-options', dialogForm).hidden = !estimate || !manual;
+    dialogForm.elements.comment.disabled = !estimate || !manual;
     visitToggle.hidden = visit || estimate;
     for (const input of all('input', visitFields)) input.required = visit;
     dialogForm.elements.visitDate.min = localTime.format().slice(0, 10);
@@ -290,12 +295,12 @@ for (const button of all('[data-request]')) {
     file.disabled = !file.required;
     one('#attachment').hidden = file.disabled;
     const [title, info] = visit
-      ? ['Вызвать инженера на объект', 'Бесплатный выезд по Калининграду. За городом условия согласуем заранее. Укажите время по Калининграду.']
+      ? ['Вызвать инженера на объект', 'Бесплатный выезд инженера по Калининграду и в радиусе 30 км (Гурьевск, Зеленоградск, Светлогорск, Балтийск). По области — по договорённости. Укажите время по Калининграду.']
       : estimate ? ['Отправить смету', '']
       : callback ? ['Заказать звонок', '']
       : button.id === 'budget-request' ? ['Обсудить расчёт', topic.replace('Расчёт — ', '')]
       : ['Обсудить работы', topic];
-    one('#request-title').textContent = manual && (callback || estimate) ? compose :
+    one('#request-title').textContent = manual && estimate ? 'Обсудить смету' : manual && callback ? compose :
       topic === 'Ремонт квартиры под ключ' ? 'Получить расчёт ремонта' : title;
     const direct = one('.direct', request);
     direct.hidden = !manual && !document.body.classList.contains('apartment');
@@ -309,7 +314,7 @@ for (const button of all('[data-request]')) {
     one('#request-info').hidden = !info;
     if (manual && estimate) {
       one('#request-info').hidden = false;
-      one('#request-info').textContent = 'Прикрепите смету сами в чате или письме. Сайт не загружает файл.';
+      one('#request-info').textContent = 'Отправьте файл в Telegram или по почте. Если сметы под рукой нет, подготовьте сообщение с комментарием ниже.';
     }
     one('[type=submit]', dialogForm).firstChild.textContent = manual ? compose + ' ' : visit ? 'Согласовать выезд ' : 'Отправить заявку ';
     request.showModal();
@@ -322,6 +327,7 @@ for (const button of all('[data-close]')) {
 for (const modal of all('dialog')) {
   modal.addEventListener('click', event => {
     const box = modal.getBoundingClientRect();
+    if (modal === viewer && event.target === modal) return modal.close();
     if (event.target === modal && (event.clientX < box.left || event.clientX > box.right ||
         event.clientY < box.top || event.clientY > box.bottom)) modal.close();
   });
@@ -377,6 +383,7 @@ function clearErrors(form) {
 function normalizePhone(value) {
   if (!/^\+?[\d\s()-]+$/.test(value.trim())) return '';
   let digits = value.replace(/\D/g, '');
+  if (value.trim().startsWith('+') && (digits.length !== 11 || digits[0] !== '7')) return '';
   if (digits.length === 10) digits = '7' + digits;
   if (!/^[78][3489]\d{9}$/.test(digits)) return '';
   return '+7' + digits.slice(1);
@@ -443,7 +450,7 @@ const draftButton = one('.open-draft');
 const delivery = one('.delivery', success);
 const info = one('#success-info');
 const labels = {
-  topic:'Заявка', phone:'Телефон', method:'Как связаться', object:'Объект', town:'Населённый пункт', start:'Начало работ',
+  comment:'Комментарий', topic:'Заявка', phone:'Телефон', method:'Как связаться', object:'Объект', town:'Населённый пункт', start:'Начало работ',
   plan:'Документация', size:'Объём работ', address:'Адрес объекта',
   visitDate:'Дата выезда', visitTime:'Время по Калининграду'
 };
@@ -468,7 +475,7 @@ function refreshDraft() {
 function prepareMessage(data) {
   const text = Object.entries(labels).filter(([key]) => data.has(key))
     .map(([key, label]) => label + ': ' + data.get(key)).join('\n');
-  return { text, hasAttachment:data.get('topic') === 'Смета', temporary:true };
+  return { text, temporary:true };
 }
 function showReceipt(draft, visit = false) {
   delivery.hidden = !draft;
@@ -476,13 +483,12 @@ function showReceipt(draft, visit = false) {
   one('#success-title').textContent = draft ? 'Сообщение не отправлено' : 'Заявка принята!';
   if (draft) {
     info.textContent = 'Выберите почту или мессенджер и нажмите «Отправить» в приложении. Если текст не появился, скопируйте его ниже.';
-    one('.attachment-note', delivery).hidden = !draft.hasAttachment;
     one('pre', delivery).textContent = draft.text;
     one('details', delivery).open = false;
     one('.delete-draft', delivery).hidden = !!draft.temporary;
   } else {
-    info.textContent = visit ? 'Мы свяжемся с вами в ближайшее время и подтвердим время выезда инженера.'
-      : 'Мы свяжемся с вами в ближайшее время.';
+    info.textContent = visit ? 'Перезвоним или напишем в мессенджер в течение 15 минут в рабочее время. Согласуем время выезда.'
+      : 'Перезвоним или напишем в мессенджер в течение 15 минут в рабочее время.';
   }
   success.showModal();
   success.scrollTop = 0;
@@ -583,7 +589,10 @@ for (const form of all('form')) {
   const submit = one('[type=submit]', form);
   if (manual) {
     submit.firstChild.textContent = compose + ' ';
-    one('.draft-note', form).textContent = 'Сайт подготовит текст. Отправьте его самостоятельно в чате или по почте.';
+    const hint = document.createElement('small');
+    hint.className = 'draft-note manual-hint';
+    hint.textContent = 'Отправьте подготовленный текст самостоятельно в чате или по почте.';
+    one('.draft-note', form).before(hint);
   }
   const back = one('.back', form);
   const file = form.elements.estimate;
@@ -606,7 +615,7 @@ for (const form of all('form')) {
     if (form === quiz && step < 3) return advance();
     if (!form.elements.consent.checked || !validate(form)) return;
     const data = new FormData(form);
-    for (const key of ['town','start','address','visitDate','visitTime']) {
+    for (const key of ['town','start','address','visitDate','visitTime','comment']) {
       if (!data.get(key)?.trim()) data.delete(key);
     }
     data.set('topic', form.dataset.topic);
@@ -677,7 +686,9 @@ function initPrices() {
     one('#budget-request').dataset.request = 'Расчёт — ' + (tabs.length ? '' : 'Квартира, ') + item.name + ', ' + area.value + ' м²';
     one('#meters').textContent = area.value + ' м²';
     area.setAttribute('aria-valuetext', area.value + ' м²');
-    one('#budget-total').textContent = 'от ~ ' + format(item.rate * area.value) + ' ₽';
+    const total = 'от ' + format(item.rate * Number(area.value)) + ' ₽';
+    one('#budget-total').textContent = total;
+    one('.price-preview').textContent = item.name + ' · ' + area.value + ' м² — ' + total;
   }
   function selectWork(index) {
     type.selectedIndex = index;
@@ -689,11 +700,8 @@ function initPrices() {
     if (sending) return;
     const index = type.selectedIndex;
     objects[tabs.length ? group.direction : index].checked = true;
-    const field = quiz.elements.size;
-    if (!field.value.trim() || field.value === suggested) {
-      suggested = group.items[index].name + ', ' + area.value + ' м²';
-      field.value = suggested;
-    }
+    suggested = group.items[index].name + ', ' + area.value + ' м²';
+    quiz.elements.size.value = suggested;
     showStep(0);
     objects[tabs.length ? group.direction : index].focus({ preventScroll:true });
     (mobile.matches ? quiz : one('#quiz')).scrollIntoView({ block:'start' });
@@ -735,7 +743,9 @@ function initPrices() {
   one('#budget-quiz').onclick = startDetailedQuiz;
   type.addEventListener('change', () => selectWork(type.selectedIndex));
   area.addEventListener('input', calculate);
+  area.addEventListener('change', calculate);
   activate(tabs[0]);
+  window.addEventListener('pageshow', () => selectWork(Math.max(0,type.selectedIndex)));
   one('#prices').hidden = false;
 }
 if (one('#prices') && quiz) initPrices();
@@ -764,12 +774,12 @@ if (cookieNotice) {
 // Не обрезаем длинные номера и не превращаем ошибочный ввод в корректный телефон.
 for (const phone of all('input[type=tel]')) {
   phone.addEventListener('input', event => {
-    const value = phone.value;
+    const value = phone.value.trim();
     if (event.isComposing || /[^+0-9 ()-]/.test(value) || value.slice(1).includes('+')) return;
     let digits = value.replace(/\D/g, '');
     if (!digits) { phone.value = ''; return; }
     if (digits.length > 11 || (value.startsWith('+') && digits[0] !== '7')) return;
-    const local = !/^[78]/.test(digits) || (digits.length === 10 && !value.startsWith('+') && event.inputType !== 'insertText');
+    const local = !/^[78]/.test(digits) || (digits.length === 10 && !value.startsWith('+') && digits[0] !== '8' && event.inputType !== 'insertText');
     if (local && digits.length > 10) return;
     const at = phone.selectionStart ?? value.length;
     const before = value.slice(0,at).replace(/\D/g,'').length + Number(local);

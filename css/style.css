@@ -452,7 +452,6 @@ button[type=submit]:disabled {cursor:not-allowed}
 .delivery details {margin-top:16px;text-align:left;font-size:14px;padding:10px 14px;background:var(--pale);border-radius:8px}
 .delivery summary {cursor:pointer;font-weight:600}
 .delivery pre {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;user-select:all}
-.delivery .attachment-note {font-size:14px;color:#823506;background:#fff3e8;padding:10px 12px;border-radius:8px;margin:0 0 14px}
 .delete-draft {margin-top:14px;color:var(--text)}
 #success:has(.delivery:not([hidden]))>button.btn {background:transparent;color:var(--ink);min-height:40px;padding:8px;margin-top:8px}
 @media (max-width:540px) {
@@ -880,4 +879,36 @@ footer .chat-links a {min-height:32px}
   .direct a {font-size:clamp(12px,3.4vw,14px)}
   .actions:has(.finish:not([hidden])) {flex-wrap:wrap}
   .finish .btn {white-space:normal}
+}
+
+/* Калькулятор, сметы и карточки объектов */
+.price-preview {display:none}
+#budget-total {font-variant-numeric:tabular-nums}
+.field textarea {display:block;width:100%;margin-top:8px;border:1px solid #cfd6de;border-radius:7px;padding:10px 12px;resize:vertical;font:400 16px/1.45 Inter,Arial,sans-serif;color:inherit}
+#estimate-options .email {display:inline-block;margin:0 0 14px;font-weight:600;color:var(--deep)}
+.manual-hint {font-weight:600;color:var(--ink)}
+.work-summary {display:grid;gap:0;margin:14px 0 20px;font-size:14px;line-height:1.48}
+.work-summary div {display:grid;padding:7px 0;grid-template-columns:4.7em minmax(0,1fr);gap:8px}
+.work-summary div:last-child {border-bottom:0}
+.work-summary dt {min-width:0;font-weight:600}
+.work-summary dd {margin:0;color:var(--text)}
+.flagship-pair {position:relative}
+.flagship-pair .classroom {position:absolute;right:12px;top:12px;padding:9px 14px;border-radius:20px;background:#101820d9;color:white;font-size:13px;font-weight:600}
+.flagship-pair .classroom:hover {background:var(--deep)}
+#photo-viewer figure img {width:auto;height:auto;max-width:100%;max-height:100%;place-self:center}
+@media(min-width:1001px){
+  footer nav {gap:clamp(12px,1.6vw,24px);font-size:clamp(13px,1.1vw,15px)}
+}
+@media(max-width:1000px){
+  .price-preview {display:block;margin:12px 0;font-size:15px;font-weight:650;color:var(--deep)}
+  .work-summary {font-size:13px}
+}
+@media(min-width:768px) and (max-width:1300px){
+  main .wrap {max-width:calc(100vw - 108px)}
+  body:has(.projects) .quick,body .quick {right:6px}
+  body .quick>button {width:44px;height:44px;box-shadow:0 3px 10px #18233338}
+}
+@media(max-width:767px){
+  html {scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+  .flagship-pair .classroom {font-size:12px;top:8px;right:8px;padding:9px 11px}
 }
