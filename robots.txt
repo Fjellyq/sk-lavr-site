@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /send.php
+
+Sitemap: https://fjellyq.github.io/sk-lavr-site/sitemap.xml

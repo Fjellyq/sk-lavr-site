@@ -30,7 +30,12 @@ arrangeHeader();
 mobile.addEventListener('change', arrangeHeader);
 matchMedia('(max-width: 1000px)').addEventListener('change', () => toggle(menu, false));
 function positionQuickContacts() {
-  if (mobile.matches) return;
+  if (mobile.matches) {
+    // Пока номер виден в шапке, нижняя панель не закрывает ссылки первого экрана.
+    quick.parentElement.classList.toggle('at-start', window.scrollY < 76);
+    return;
+  }
+  quick.parentElement.classList.remove('at-start');
   const visibleFooter = Math.max(0, window.innerHeight - footer.getBoundingClientRect().top);
   const space = Math.min(visibleFooter, Math.max(0, window.innerHeight - 290));
   quick.parentElement.style.setProperty('--footer-space', space + 'px');
@@ -93,6 +98,7 @@ all('.slider button').forEach((button, index) => {
     slides[slide].hidden = true;
     slide = (slide + (index ? 1 : -1) + slides.length) % slides.length;
     slides[slide].hidden = false;
+    one('.photo-index a span').textContent = slides[slide].dataset.stage;
     one('.count b').textContent = String(slide + 1).padStart(2, '0');
     one('.count span').style.setProperty('--progress', (slide + 1) / slides.length * 100 + '%');
   });
@@ -101,6 +107,9 @@ all('.slider button').forEach((button, index) => {
 // Обложки загружаются вместе со страницей, полные кадры — при открытии.
 const viewer = one('#photo-viewer');
 if (viewer) {
+  for (const button of all('.compare')) {
+    button.onclick = () => one('.cover', button.closest('.project')).click();
+  }
   const figure = one('figure', viewer);
   const caption = one('figcaption', viewer);
   const [previous, next] = all('.row button', viewer);
@@ -181,7 +190,7 @@ if (filters.length) {
     const visible = cards.filter(card => category === 'all' || card.dataset.category === category);
     cards.forEach(card => { card.hidden = !visible.includes(card); });
     grid.classList.toggle('single', visible.length === 1);
-    one('.project-total').textContent = visible.length + (visible.length === 1 ? ' объект' : ' объекта');
+    one('.project-total').textContent = visible.length + (visible.length === 1 ? ' объект' : visible.length > 4 ? ' объектов' : ' объекта');
 
     if (reduceMotion.matches || !grid.animate) return;
     const target = grid.getBoundingClientRect().height;
@@ -398,7 +407,7 @@ function validate(form) {
       visitTime.setCustomValidity('Выберите будущее время по Калининграду.');
     }
   }
-  if (!normalizePhone(phone.value)) phone.setCustomValidity('Укажите российский номер, например +7 (905) 243-73-43.');
+  if (!normalizePhone(phone.value)) phone.setCustomValidity('Укажите российский номер, например +7 (968) 281-23-55.');
   return checkAttachment(estimate) && form.reportValidity();
 }
 
@@ -544,7 +553,7 @@ function failed(form, reason) {
   const error = one('.error', form);
   error.textContent = 'Заявка не отправлена. ' + reason + ' Повторите отправку, ';
   const call = document.createElement('a');
-  call.href = 'tel:+79052437343';
+  call.href = 'tel:+79682812355';
   call.textContent = 'позвоните';
   const chat = one('.direct a[href^="https://t.me/"]').cloneNode(true);
   chat.textContent = 'напишите в Telegram';
@@ -591,8 +600,8 @@ for (const form of all('form')) {
     submit.firstChild.textContent = compose + ' ';
     const hint = document.createElement('small');
     hint.className = 'draft-note manual-hint';
-    hint.textContent = 'Отправьте подготовленный текст самостоятельно в чате или по почте.';
-    one('.draft-note', form).before(hint);
+    hint.textContent = 'Сайт подготовит текст. Чтобы заявка дошла до нас, отправьте его сами в Telegram или по почте.';
+    one('.draft-note', form).replaceWith(hint);
   }
   const back = one('.back', form);
   const file = form.elements.estimate;
@@ -624,7 +633,7 @@ for (const form of all('form')) {
     if (file && !file.disabled) data.set('document', file.files[0]);
     data.delete('estimate');
 
-    const original = submit.innerHTML;
+    const original = [...submit.childNodes].map(node => node.cloneNode(true));
     sending = true;
     syncSubmit(form);
     submit.textContent = manual ? 'Готовим текст…' : 'Отправляем…';
@@ -640,7 +649,7 @@ for (const form of all('form')) {
       failed(form,'Сервер не подтвердил приём.');
     } finally {
       sending = false;
-      submit.innerHTML = original;
+      submit.replaceChildren(...original);
       if (back) back.disabled = false;
       all('form').forEach(syncSubmit);
     }
@@ -721,9 +730,18 @@ function initPrices() {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'price-card';
-      card.innerHTML = `<span><strong>${item.name}</strong><small>${item.detail}</small></span>
-        <span class="rate">от ${format(item.rate)} ₽/м²<small>${group.basis}</small></span>
-        <svg class="price-arrow" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L19 5M7 5h12v12"/></svg>`;
+      const description = document.createElement('span');
+      const title = document.createElement('strong');
+      title.textContent = item.name;
+      const detail = document.createElement('small');
+      detail.textContent = item.detail;
+      description.append(title, detail);
+      const rate = document.createElement('span');
+      rate.className = 'rate';
+      const basis = document.createElement('small');
+      basis.textContent = group.basis;
+      rate.append('от ' + format(item.rate) + ' ₽/м²', basis);
+      card.append(description, rate);
       card.onclick = () => selectWork(index);
       return card;
     }));
