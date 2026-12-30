@@ -6,3 +6,5 @@
 /images/*/*.mp4
 dist-*/
 /lavr-config.php
+
+!/images/sovetsky/finish.mp4
